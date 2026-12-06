@@ -1,0 +1,122 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import ffmpegPath from 'ffmpeg-static';
+import { launchSceneBrowser } from './browser.mjs';
+
+const args = process.argv.slice(2);
+const planPath = args[0];
+const outVideo = args[1] && !args[1].startsWith('--') ? args[1] : 'output/demo.mp4';
+
+const getFlag = (name) => {
+  const i = args.indexOf(name);
+  return i !== -1 && args[i + 1] ? args[i + 1] : null;
+};
+
+const voicePath = getFlag('--voice');
+const musicPath = getFlag('--music');
+const musicDb = Number(getFlag('--music-db') ?? -10); // skill default: 8-12 dB under voice
+const makePhoneCopy = !args.includes('--no-phone');
+
+if (!planPath) {
+  console.error('Usage: node tools/render.mjs <plan.json> [out.mp4] [--voice voice.wav] [--music bgm.mp3] [--music-db -10] [--no-phone]');
+  process.exit(1);
+}
+
+const plan = JSON.parse(fs.readFileSync(planPath, 'utf8'));
+const fps = plan.fps || 30;
+const duration = plan.duration || Math.max(...(plan.shots || []).map((s) => s.to || 0), 3);
+const totalFrames = Math.ceil(duration * fps);
+const framesDir = path.join(path.dirname(outVideo), `frames_${path.basename(outVideo, path.extname(outVideo))}`);
+
+fs.mkdirSync(framesDir, { recursive: true });
+const { page, close } = await launchSceneBrowser(plan);
+
+const t0 = Date.now();
+try {
+  await page.evaluate(() => window.renderFrame(0));
+  for (let i = 0; i < totalFrames; i++) {
+    const frameFile = path.join(framesDir, `frame_${String(i).padStart(5, '0')}.png`);
+    if (fs.existsSync(frameFile)) continue;
+    const t = i / fps;
+    await page.evaluate((time) => window.renderFrame(time), t);
+    await page.screenshot({ path: frameFile, type: 'png' });
+    if ((i + 1) % 30 === 0 || i + 1 === totalFrames) {
+      const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+      console.log(`Rendered ${i + 1}/${totalFrames} frames (${elapsed}s)`);
+    }
+  }
+} finally {
+  await close();
+}
+
+// Assemble MP4 with ffmpeg-static (+ optional voice, music, and timed SFX from plan.sfx)
+const ffArgs = ['-y', '-framerate', String(fps), '-i', path.join(framesDir, 'frame_%05d.png')];
+const hasVoice = voicePath && fs.existsSync(voicePath);
+const hasMusic = musicPath && fs.existsSync(musicPath);
+const sfxList = (plan.sfx || []).filter((s) => s.file && fs.existsSync(s.file));
+
+let inputIdx = 1;
+let voiceIdx = -1;
+let musicIdx = -1;
+const sfxIndices = [];
+
+if (hasVoice) { ffArgs.push('-i', voicePath); voiceIdx = inputIdx++; }
+if (hasMusic) { ffArgs.push('-stream_loop', '-1', '-i', musicPath); musicIdx = inputIdx++; }
+for (const s of sfxList) {
+  ffArgs.push('-i', s.file);
+  sfxIndices.push({ idx: inputIdx++, atMs: Math.round((s.at || 0) * 1000), volDb: s.volDb ?? -4 });
+}
+
+if (hasVoice || hasMusic || sfxIndices.length > 0) {
+  const filters = [];
+  const mixInputs = [];
+  if (hasVoice) {
+    filters.push(`[${voiceIdx}:a]loudnorm=I=-15:TP=-1.5:LRA=11[vnorm]`);
+    mixInputs.push('[vnorm]');
+  }
+  if (hasMusic) {
+    const gain = Math.pow(10, musicDb / 20).toFixed(4);
+    filters.push(`[${musicIdx}:a]volume=${gain}[bgm]`);
+    mixInputs.push('[bgm]');
+  }
+  sfxIndices.forEach((s, n) => {
+    const gain = Math.pow(10, s.volDb / 20).toFixed(4);
+    filters.push(`[${s.idx}:a]adelay=${s.atMs}|${s.atMs},volume=${gain}[sfx${n}]`);
+    mixInputs.push(`[sfx${n}]`);
+  });
+
+  if (mixInputs.length === 1) {
+    const outLabel = mixInputs[0];
+    ffArgs.push(
+      '-filter_complex', filters.join(';'),
+      '-map', '0:v', '-map', outLabel,
+      '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p',
+      '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', '-shortest', outVideo,
+    );
+  } else {
+    filters.push(`${mixInputs.join('')}amix=inputs=${mixInputs.length}:duration=first:normalize=0,alimiter=limit=0.95[aout]`);
+    ffArgs.push(
+      '-filter_complex', filters.join(';'),
+      '-map', '0:v', '-map', '[aout]',
+      '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p',
+      '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', '-shortest', outVideo,
+    );
+  }
+} else {
+  ffArgs.push('-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', outVideo);
+}
+
+execFileSync(ffmpegPath, ffArgs, { stdio: 'inherit' });
+console.log(`Encoded master video -> ${outVideo}`);
+
+if (makePhoneCopy) {
+  const phoneOut = path.join(path.dirname(outVideo), `${path.basename(outVideo, path.extname(outVideo))}_phone.mp4`);
+  execFileSync(ffmpegPath, [
+    '-y', '-i', outVideo,
+    '-c:v', 'libx264', '-crf', '24', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+    '-c:a', 'copy', phoneOut,
+  ], { stdio: 'ignore' });
+  const mb = (fs.statSync(phoneOut).size / 1048576).toFixed(2);
+  console.log(`Encoded phone copy   -> ${phoneOut} (${mb} MB)`);
+}

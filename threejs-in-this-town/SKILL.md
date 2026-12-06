@@ -1,0 +1,79 @@
+---
+name: threejs-in-this-town
+description: Know-how and workflow for making viral-quality vertical (9:16) narrated blocky story shorts ("In this town, ..." and similar) rendered standalone with Three.js, headless Chromium, and ffmpeg (no Roblox Studio required) - what goes viral and what does not (measured), how to build PBR places from CC0 glTF kits, R6-proportioned Three.js characters, sharp 2D faces, deterministic acting, camera moves, effects, voice, captions, and quality checks, plus known pitfalls and fixes. Use when the user wants to make blocky/Roblox-style story videos, an "In this town" short, or a 3D TikTok/YouTube Short with narration without Roblox Studio.
+---
+
+# Blocky story shorts with Three.js ("In this town, ...")
+
+This skill is knowledge and a workflow, not a template. It tells you what viral blocky story shorts have in common, what to avoid, how to build every piece in **Three.js + headless Chromium + ffmpeg**, and where things silently go wrong. You build the user's own tools, places, characters, and faces with them, in their style. Nothing here should make two users' videos look the same.
+
+## Principles
+1. **The story is king.** Hits share a production baseline (`references/viral_patterns.md`); the story decides. Protect the baseline, help sharpen the story, never replace the user's idea with your own.
+2. **The voice is the clock.** Script -> voice -> word times -> every event anchored to a spoken word.
+3. **Places, not shots, and places full of their people.** Few places, revisited; each place has the people who belong there; cut only for a reason. The tested default camera travels through a place like a player camera (wide lens, above head height); other camera styles are in `references/styles.md`.
+4. **Look before you show.** Stills of every camera position, the first 3 s as a 0.25 s strip, faces at full size. The camera inside a tree, a wall or a person, and faces turned away from the camera (profile, backs of heads), are the most common failures.
+5. **One place first.** Build and render place 1 (5-15 s), get the user's yes, then the rest. Change one thing at a time.
+6. **Readable beats busy, and surprising beats flat.** In every style the viewer must see at once who, where and what happens. Within that, stage each sentence as boldly as it allows: bigger, funnier, stranger (`references/directing.md`). Never add story the script does not have. Random extras, effects and cuts that serve nothing make videos worse.
+7. **Real materials beat toy blocks.** Never settle for untextured pastel boxes unless the user explicitly asks for a retro toy look. Use CC0 glTF kits, PBR textures (brick, asphalt, wood, fabric), real sky/HDRI lighting, and ACES Filmic tone mapping (`references/world_and_light.md`).
+8. **Fair play.** Never copy another channel's characters, faces, scripts, or videos. Use only CC0 or properly licensed 3D models, textures, fonts, music, and voices.
+
+## What is fixed and what is free
+Keep these three layers apart, also when you talk to the user:
+1. **Technical foundation - always.** How Three.js, WebGL rendering, shadows, colour spaces, voice, and assembly break, and the fixes (`troubleshooting.md`, `pipeline.md`). This is not taste: a flickering body, washed-out linear colours, a camera inside a wall, or captions out of sync are broken in every style.
+2. **Measured baseline - the default.** What viral shorts of this kind had in common (`viral_patterns.md`): a readable face early, few places, captions, a clear voice. Formats move; break a point on purpose if the user wants to, and look at the result.
+3. **Style - the user's.** World, body proportions, faces, camera style, captions, voice, tone, graphics, music. The numbers in this skill describe the tested defaults, not the only way. Offer the options in `styles.md`, build one sample in the chosen style, let the user judge it.
+
+## Workflow
+**Once per user (setup)** - if the user's Three.js toolkit already exists, read their `TOOLS.md` and go straight to the per-video steps:
+1. Check the environment: Node.js 20+, Chromium/Edge/Chrome (or Playwright bundled Chromium), ffmpeg (or `ffmpeg-static`), and optionally Python 3.10+ for local TTS (`kokoro-onnx`) / alignment (`faster-whisper`).
+2. Build or configure the user's Three.js toolkit in their project folder, small and testable (`references/pipeline.md`):
+   - Three.js scene runtime (`index.html` + ES modules: R6 rig, procedural/glTF place builders, light presets, animation & poses, effects, camera route & collision, deterministic `window.renderFrame(t)` API)
+   - Plan resolver (word anchors -> seconds, rule checks)
+   - Stills tool (captures a contact sheet of key times via headless Chromium)
+   - Render loop (captures native 1080×1920 frames or pipes raw RGBA into ffmpeg)
+   - Assembly (captions, full-frame post effects, voice mux, -15 LUFS loudness, phone copy)
+   - Voice tool + quality report (composition projection + video metrics)
+   Run a two-sentence story through the whole chain once, then write `TOOLS.md`. Reuse it for every video.
+3. Agree on their style (`references/styles.md`): first the colour look as a picture choice (one sample corner rendered in three looks: Bright game, Natural, Film mood), then at most 2-3 questions about feeling and taste and links to creators they like. Change the sample until they say yes. Unchosen areas stay on the defaults.
+4. Build their cast: if they want a recurring hero, 2-3 options in their style, shown as a sheet; the user picks; save it (`my_cast.json`). Generate their face set (`references/characters_and_faces.md`).
+5. Build the places their stories need (`references/world_and_light.md`). New stories add places over time.
+
+**Per video:**
+| # | Step | Read |
+|---|---|---|
+| 1 | Story: idea -> script. Rule stories: rule, hero, planted details, escalation, twist; other stories keep their own shape. **User approves.** | `story.md`, `viral_patterns.md` |
+| 2 | Voice and word times (local text-to-speech or the user's recording) | `pipeline.md` 7 |
+| 3 | Places and cast needed by this story (reuse, add what is missing), each place with its own people and the story's props | `world_and_light.md`, `characters_and_faces.md` |
+| 4 | Plan **place 1 only**: per sentence what the viewer sees and the idea that makes it worth watching, camera route, beats per character, effects | `directing.md`, `camera_and_shots.md`, `animation_and_effects.md`, `pipeline.md` 6 |
+| 5 | Measure composition (people in frame, close-up share, field of view), one stills sheet; fix in one pass | `troubleshooting.md`, `pipeline.md` 9 |
+| 6 | Render place 1 + assemble, look at it yourself -> **user approves**. While they watch, build and check place 2 (do not render it yet) | `pipeline.md` 2, 8 |
+| 7 | Plan the other places the same way (measure, one sheet each), render all in the background, assemble, quality report, fix, show | `pipeline.md` 9 |
+
+## Token and time budget
+- **One video = one fresh chat.** Never continue a long conversation or fork one: every step re-reads the whole history.
+- **Keep a one-page command sheet** (`TOOLS.md`) next to the user's tools: commands, measured render speeds, existing places and anchors, cast options. Read it instead of the source code.
+- **Plan place by place.** Write the plan for place 1 only, take stills, render it, get the user's yes, then plan the rest.
+- **Short plans through good defaults:** the scene code's default framing is the player camera; write sizes only for accents. Fix plans with small edits, not scripts that rewrite the file.
+- **Measure before you render:** the composition check (people in frame, close-up share, field of view) runs in milliseconds in Three.js from the plan and finds "too close, only one person" before a render does.
+- **Stills: one sheet per place** (8-12 frames), fix everything you see on it in one pass, then confirm only the frames you changed. Keep sheets compact (~1400 px wide is enough to judge).
+- Read a reference when you reach its step, not all at once. `craft.md` (film craft with sources, long) only for specific questions: search it.
+- Never pose and capture frames one tool call at a time: the render loop is a Node script running in the background (~0.04-0.25 s per 1080×1920 frame depending on GPU/SwiftShader; a 60-75 s video takes ~2-10 minutes). Wait for it to finish; do not poll.
+- Read the quality report as text first. Things made once per user (tools, hero, face set, places) are reused, never rebuilt.
+
+## Talking to the user
+- Talk in their language. Ask once which language the video's voice and on-screen text should be in, and keep it.
+- Ask about feelings and choices they can judge ("should the shock feel bigger?", "which hero?"), never about technique; give one recommendation.
+- After criticism: measure and look first, then change one thing, then show the same moment again. Keep every version; never overwrite an approved one.
+
+## References
+- `references/styles.md` - the style menu: options per area (world, body, faces, camera, captions, voice, tone, graphics, music) and how to choose
+- `references/directing.md` - staging each sentence so it is funny, exciting, mysterious, eerie or warm, without adding story
+- `references/viral_patterns.md` - what hits do and weak videos do not (story, hook, places, camera, look, cast, faces, captions, sound)
+- `references/story.md` - structure, writing rules, hook check
+- `references/camera_and_shots.md` - shot size per sentence, move or cut, routes, distances, 9:16 framing, keeping the camera out of things
+- `references/world_and_light.md` - loading CC0 glTF kits + PBR textures, building places, life, Three.js mood light, colour
+- `references/characters_and_faces.md` - building and dressing R6-proportioned Three.js rigs by code, the cast system, drawing a face set, sharp faces in WebGL
+- `references/animation_and_effects.md` - deterministic `frame(t)` animation, poses, acting timing, flicker-free effects, comic stickers
+- `references/pipeline.md` - what to build and how it fits together, with code for the traps (Three.js + headless Chromium, rendering, camera, faces, light, voice, assembly, QA)
+- `references/craft.md` - film craft research with sources (cutting, moves, framing math, acting, Three.js lighting)
+- `references/troubleshooting.md` - every known bug (craft + Three.js/WebGL) and its fix

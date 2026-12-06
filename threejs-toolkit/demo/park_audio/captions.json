@@ -1,0 +1,50 @@
+[
+  {
+    "from": 0.1,
+    "to": 0.827,
+    "text": "In this town,",
+    "stress": "town"
+  },
+  {
+    "from": 0.837,
+    "to": 1.562,
+    "text": "the trees whisper",
+    "stress": "whisper"
+  },
+  {
+    "from": 1.562,
+    "to": 2.399,
+    "text": "your biggest secret",
+    "stress": "biggest"
+  },
+  {
+    "from": 2.399,
+    "to": 2.823,
+    "text": "when you walk",
+    "stress": "when"
+  },
+  {
+    "from": 2.823,
+    "to": 3.283,
+    "text": "under them,",
+    "stress": "under"
+  },
+  {
+    "from": 3.526,
+    "to": 3.973,
+    "text": "and today the",
+    "stress": "today"
+  },
+  {
+    "from": 3.973,
+    "to": 4.866,
+    "text": "giant tree started",
+    "stress": "started"
+  },
+  {
+    "from": 4.866,
+    "to": 5.582,
+    "text": "shouting mine.",
+    "stress": "shouting"
+  }
+]

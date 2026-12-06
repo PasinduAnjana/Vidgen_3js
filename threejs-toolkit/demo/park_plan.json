@@ -1,0 +1,103 @@
+{
+  "title": "Park Demo - Whispering Trees",
+  "place": "park",
+  "fps": 30,
+  "duration": 5.8,
+  "mood": "golden_hour",
+  "cast": [
+    {
+      "id": "hero",
+      "gender": "male",
+      "skin": "#f2c79d",
+      "shirt": "#e03e36",
+      "shirtAccent": "#ffd166",
+      "shirtStyle": "hoodie",
+      "pants": "#2b3a55",
+      "accessory": "cap",
+      "accessoryColor": "#c8232c",
+      "defaultFace": "neutral"
+    },
+    {
+      "id": "friend",
+      "gender": "female",
+      "skin": "#e8b88a",
+      "shirt": "#2b8a3e",
+      "shirtAccent": "#ffffff",
+      "shirtStyle": "jacket",
+      "pants": "#343a40",
+      "accessory": "hair_long",
+      "accessoryColor": "#3b281c",
+      "defaultFace": "smile"
+    },
+    {
+      "id": "visitor",
+      "gender": "male",
+      "skin": "#8d5524",
+      "shirt": "#3b5bdb",
+      "shirtAccent": "#dbe4ff",
+      "shirtStyle": "tshirt",
+      "pants": "#2b2d42",
+      "accessory": "beanie",
+      "accessoryColor": "#495057",
+      "defaultFace": "happy"
+    }
+  ],
+  "beats": {
+    "hero": [
+      { "at": 0.0, "anchor": "plaza_center", "anim": "idle", "face": "smug", "talking": true },
+      { "at": "walk#1", "anim": "idle", "pose": "shrug", "face": "smile", "talking": true },
+      { "at": "giant#1", "pose": "none", "face": "worried", "talking": true },
+      { "at": "shouting#1", "pose": "shock", "face": "shocked", "talking": false }
+    ],
+    "friend": [
+      { "at": 0.0, "anchor": "friend_park", "anim": "phone", "face": "smile" },
+      { "at": "shouting#1+0.15", "anim": "idle", "pose": "arms_up", "face": "surprised", "lookAt": "hero" }
+    ],
+    "visitor": [
+      { "at": 0.0, "anchor": "jogger_left", "anim": "wave", "face": "happy", "lookAt": "hero" },
+      { "at": "shouting#1+0.2", "anim": "idle", "pose": "shock", "face": "surprised", "lookAt": "hero" }
+    ]
+  },
+  "shots": [
+    {
+      "from": 0.0,
+      "to": "today#1",
+      "why": "Hook: hero readable on frame 0, pulling back into golden-hour player camera to reveal the giant whispering Ghibli tree, glowing blossom planters, gazebo, and park visitors",
+      "stations": [
+        { "subject": "hero", "size": "medium", "angleDeg": 12 },
+        { "subject": "hero", "size": "player", "angleDeg": -10, "dist": 11.2, "height": 6.4 }
+      ]
+    },
+    {
+      "from": "today#1",
+      "to": "shouting#1",
+      "why": "Low angle tilt up showing the towering giant whispering tree looming over hero in golden hour",
+      "stations": [
+        { "pos": [2.2, 2.8, 3.8], "lookAt": [0, 6.2, -10.5], "fov": 56 },
+        { "pos": [1.4, 3.1, 2.2], "lookAt": [0, 6.8, -11.5], "fov": 54 }
+      ]
+    },
+    {
+      "from": "shouting#1",
+      "to": 5.8,
+      "why": "Punchline cut: hero shock reaction with comic ! and shake as the tree shouts his secret",
+      "shake": { "at": "shouting#1", "dur": 0.4, "amount": 0.16 },
+      "stations": [
+        { "subject": "hero", "size": "mcu", "angleDeg": 18 }
+      ]
+    }
+  ],
+  "stickers": [
+    { "from": "shouting#1", "to": 5.7, "subject": "hero", "text": "!", "color": "#ffd43b", "offsetPxX": 145, "offsetPxY": -85 }
+  ],
+  "captions": [
+    { "from": 0.1, "to": 0.827, "text": "In this town,", "stress": "town" },
+    { "from": 0.837, "to": 1.562, "text": "the trees whisper", "stress": "whisper" },
+    { "from": 1.562, "to": 2.399, "text": "your biggest secret", "stress": "biggest" },
+    { "from": 2.399, "to": 2.823, "text": "when you walk", "stress": "walk" },
+    { "from": 2.823, "to": 3.283, "text": "under them,", "stress": "under" },
+    { "from": 3.526, "to": 3.973, "text": "and today the", "stress": "today" },
+    { "from": 3.973, "to": 4.866, "text": "giant tree started", "stress": "giant" },
+    { "from": 4.866, "to": 5.75, "text": "shouting mine.", "stress": "shouting" }
+  ]
+}

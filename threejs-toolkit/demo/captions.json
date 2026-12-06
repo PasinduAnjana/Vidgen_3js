@@ -1,0 +1,26 @@
+[
+  {
+    "from": 0.1,
+    "to": 0.828,
+    "text": "In this town,",
+    "stress": "town"
+  },
+  {
+    "from": 1.072,
+    "to": 2.033,
+    "text": "everyone eats burgers",
+    "stress": "everyone"
+  },
+  {
+    "from": 2.033,
+    "to": 2.784,
+    "text": "all day long,",
+    "stress": "long"
+  },
+  {
+    "from": 3.005,
+    "to": 3.548,
+    "text": "except me.",
+    "stress": "except"
+  }
+]

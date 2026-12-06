@@ -1,0 +1,165 @@
+{
+  "title": "Demo - Town Burgers",
+  "fps": 30,
+  "duration": 3,
+  "mood": "day",
+  "cast": [
+    {
+      "id": "hero",
+      "gender": "male",
+      "skin": "#f2c79d",
+      "shirt": "#e03e36",
+      "shirtAccent": "#ffd166",
+      "shirtStyle": "hoodie",
+      "pants": "#2b3a55",
+      "accessory": "cap",
+      "accessoryColor": "#c8232c",
+      "defaultFace": "neutral"
+    },
+    {
+      "id": "friend",
+      "gender": "female",
+      "skin": "#e8b88a",
+      "shirt": "#2b8a3e",
+      "shirtAccent": "#ffffff",
+      "shirtStyle": "jacket",
+      "pants": "#343a40",
+      "accessory": "hair_long",
+      "accessoryColor": "#3b281c",
+      "defaultFace": "smile"
+    },
+    {
+      "id": "chef",
+      "gender": "male",
+      "skin": "#d9a066",
+      "shirt": "#495057",
+      "shirtAccent": "#e67700",
+      "shirtStyle": "apron",
+      "pants": "#212529",
+      "accessory": "chef_hat",
+      "accessoryColor": "#ffffff",
+      "defaultFace": "happy"
+    },
+    {
+      "id": "customer1",
+      "gender": "male",
+      "skin": "#8d5524",
+      "shirt": "#3b5bdb",
+      "shirtAccent": "#dbe4ff",
+      "shirtStyle": "tshirt",
+      "pants": "#2b2d42",
+      "accessory": "beanie",
+      "accessoryColor": "#495057",
+      "defaultFace": "happy"
+    }
+  ],
+  "beats": {
+    "hero": [
+      {
+        "at": 0,
+        "anchor": "hero_start",
+        "anim": "idle",
+        "face": "smug",
+        "talking": true
+      },
+      {
+        "at": 1.6,
+        "pose": "shock",
+        "face": "shocked",
+        "talking": false
+      }
+    ],
+    "friend": [
+      {
+        "at": 0,
+        "anchor": "friend_spot",
+        "anim": "eat",
+        "face": "happy",
+        "lookAt": "hero"
+      }
+    ],
+    "chef": [
+      {
+        "at": 0,
+        "anchor": "cafe_front",
+        "anim": "flip_burger",
+        "face": "grin"
+      }
+    ],
+    "customer1": [
+      {
+        "at": 0,
+        "anchor": "crowd_1",
+        "anim": "eat",
+        "face": "smile"
+      }
+    ]
+  },
+  "shots": [
+    {
+      "from": 0,
+      "to": 1.6,
+      "why": "Hook: hero readable on frame 0, gliding out to player camera showing Town Burgers and its people",
+      "stations": [
+        {
+          "subject": "hero",
+          "size": "medium",
+          "angleDeg": 12
+        },
+        {
+          "subject": "hero",
+          "size": "player",
+          "angleDeg": 24
+        }
+      ]
+    },
+    {
+      "from": 1.6,
+      "to": 3,
+      "why": "Punchline cut: hero shock reaction on 'except me'",
+      "shake": {
+        "at": 1.6,
+        "dur": 0.35,
+        "amount": 0.14
+      },
+      "stations": [
+        {
+          "subject": "hero",
+          "size": "mcu",
+          "angleDeg": -18
+        }
+      ]
+    }
+  ],
+  "stickers": [
+    {
+      "from": 1.6,
+      "to": 2.8,
+      "subject": "hero",
+      "text": "!",
+      "color": "#ffd43b",
+      "offsetPxX": 140,
+      "offsetPxY": -80
+    }
+  ],
+  "captions": [
+    {
+      "from": 0,
+      "to": 0.75,
+      "text": "In this town",
+      "stress": "town"
+    },
+    {
+      "from": 0.75,
+      "to": 1.6,
+      "text": "everyone eats burgers",
+      "stress": "burgers"
+    },
+    {
+      "from": 1.6,
+      "to": 3,
+      "text": "except ME.",
+      "stress": "me"
+    }
+  ]
+}

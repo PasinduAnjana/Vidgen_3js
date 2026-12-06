@@ -1,0 +1,5 @@
+node_modules/
+output/
+.tmp_*/
+.voice_tmp/
+*.mp4

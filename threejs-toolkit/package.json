@@ -1,0 +1,21 @@
+{
+  "name": "threejs-story-toolkit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone Three.js + headless Chromium + ffmpeg render toolkit for 9:16 blocky story shorts (no Roblox Studio required).",
+  "scripts": {
+    "materials": "node tools/generate-materials.mjs",
+    "materials:preview": "node tools/preview-materials.mjs",
+    "voice": "node tools/voice.mjs demo/script.txt demo",
+    "stills": "node tools/stills.mjs demo/demo_plan.json",
+    "render": "node tools/render.mjs demo/demo_plan.json",
+    "resolve": "node tools/resolve-plan.mjs demo/demo_plan.json"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0",
+    "msedge-tts": "^2.1.1",
+    "puppeteer-core": "^24.0.0",
+    "three": "^0.174.0"
+  }
+}

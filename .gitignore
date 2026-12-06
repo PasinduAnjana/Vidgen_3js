@@ -1,0 +1,13 @@
+# Dependencies & outputs
+node_modules/
+output/
+.tmp_*/
+.voice_tmp/
+*.mp4
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.env
+.env.local
+*.log

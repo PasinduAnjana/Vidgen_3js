@@ -1,0 +1,57 @@
+# TOOLS.md — Three.js Story Shorts Toolkit
+
+One-page command & layout sheet (read this instead of the source code on every new video).
+
+## Commands
+| Command | Purpose |
+|---|---|
+| `node tools/voice.mjs <script.txt> [outDir] [--voice en-US-AndrewNeural] [--rate +12%]` | Generate `voice.wav`, exact native word timings `words.json`, and 1–3 word `captions.json` + pacing report |
+| `node tools/resolve-plan.mjs <plan.json> [words.json]` | Resolve word anchors (`word#1+0.2`) to seconds and run plan rule checks |
+| `node tools/stills.mjs <plan.json> [out.png]` | Render a compact stills contact sheet + print composition report (no full render) |
+| `node tools/render.mjs <plan.json> [out.mp4] [--voice voice.wav] [--music bgm.mp3]` | Render native 1080×1920 @ 30 fps frames, mix voice (-15 LUFS) + optional music/SFX, and encode master + phone copy |
+| `node tools/report.mjs <video.mp4> [plan.resolved.json]` | Post-render QA report (brightness, saturation, flicker, loudness, composition) + 0.25 s hook strip |
+| `node tools/fetch-freestylized.mjs [matName ...]` | Download/update 1K PBR sets from `freestylized.com` into `assets/materials/` |
+| `node tools/fetch-skyboxes.mjs` | Download 2K cubemap skyboxes from `freestylized.com` into `assets/skyboxes/` |
+| `node tools/preview-materials.mjs` / `preview-skyboxes.mjs` / `preview-trees.mjs` | Render visual inspection sheets for materials, lighting moods, and Ghibli trees |
+
+> **Speed:** Uses hardware WebGL by default (~0.44 s/frame at 1080×1920 with MSAA + bloom). Set `SWIFTSHADER=1` only if a machine has no GPU.
+
+## Built-in Places & Anchors (`"place"` in `plan.json`)
+### `main_street` (default)
+- Street runs along **X** (`x = -45..45`), road center `z = 0` (`y = 0`, width `14`), north sidewalk `z = -12..-7` (`y = 0.28`), storefronts along `z = -13.5` facing `+Z`.
+- Anchors: `hero_start` `[0, 0.28, -9.2]`, `friend_spot` `[3.6, 0.28, -8.8]`, `cafe_front` `[-4.5, 0.28, -9.5]`, `crosswalk` `[0, 0, -2.0]`, `crowd_1` `[-6.5, 0.28, -8.6]`, `crowd_2` `[6.2, 0.28, -9.2]`, `crowd_3` `[-11.0, 0.28, -9.0]`.
+
+### `park` (`buildParkCourtyard`)
+- Lush `grass_07` park lawn with `ground_tiles_21` cobblestone walkway & central plaza (`z = -4`), `bricks_wall_03` back wall (`z = -20`), `roof_tiles_02` wooden gazebo (`[11.5, 0, -11.5]`), benches, warm lanterns, and giant Ghibli whispering tree + sakura/golden grove.
+- Anchors: `path_start` `[0, 0.14, 3.5]`, `plaza_center` `[0, 0.14, -3.5]`, `friend_park` `[3.2, 0.14, -4.2]`, `jogger_left` `[-4.2, 0.14, -5.8]`, `tree_spot` `[0, 0.14, -10.0]`.
+
+### `bedroom` & `diner_interior` (film-set interiors, open on `+Z` for cameras)
+- `bedroom` anchors: `bed_side` `[-2.2, 0, -4.2]`, `room_center` `[0.5, 0, -2.5]`, `desk_spot` `[4.8, 0, -4.5]`, `door_entry` `[5.5, 0, 1.0]`.
+- `diner_interior` anchors: `counter_staff` `[0, 0, -7.8]`, `counter_front` `[0, 0, -3.2]`, `diner_hero` `[-1.8, 0, -2.6]`, `diner_friend` `[2.2, 0, -2.6]`, `booth_left` `[-6.8, 0, -2.0]`, `booth_right` `[6.8, 0, -2.0]`.
+- **Multi-place videos:** Any shot in `plan.shots` can override `"place"`, `"mood"`, and `"skybox"` to cut between places in one video.
+
+## Sound Effects & Hand Props
+- **Hand props (`scene/props.js`):** set `"prop": "burger" | "phone" | "cup" | "broom" | "box" | "none"` in character `beats`.
+- **Sound effects:** source free SFX from open libraries like `https://github.com/wyzowl/sfx-kit` and schedule them in `plan.sfx` (`[{"file": "assets/sfx/pop.wav", "at": "word#1", "volDb": -4}]`).
+
+## Stylized PBR Material Pack (`assets/materials/<name>/`, 1K from `freestylized.com`)
+Each set has seamless `albedo.png`, OpenGL `normal.png`, `roughness.png`, `metalness.png`, and optional `ao.png`, loaded via `matPack.getMaterial(name, { repeat: [x, y], color, normalScale })`:
+- `brick_warm` (`bricks_wall_03`), `brick_cream` (`white_bricks_wall_01`), `plaster_painted` (`plaster_wall_01`, tintable), `wood_planks` (`wooden_planks_22`), `wood_dark` (`wood_02`), `asphalt_road` (`asphalt_01`), `sidewalk_paver` (`concrete_tiles_01`), `cobblestone` (`ground_tiles_21`), `diner_tile` (`floor_tiles_01`), `grass_stylized` (`grass_07`), `metal_painted` (`metal_01`, tintable), `roof_shingles` (`roof_tiles_02`).
+
+## Magical Cinematic Lighting & 2K Skyboxes (`assets/skyboxes/`)
+- Presets: `day` (`sky_09`), `golden_hour` (`sky_clouds_06`), `blue_hour` (`sky_clouds_12`), `night` (`sky_87`), `cold_room`, `warm_interior`, `danger`.
+- Override skybox in `plan.json` with `"skybox": "sky_09" | "sky_clouds_06" | "sky_clouds_12" | "sky_87" | "none"`.
+- Post-processing: 4× MSAA `EffectComposer` → tight selective `UnrealBloomPass` (threshold `0.92–0.96`, strength `0.14–0.24`, radius `0.28`) → `CinematicGradeShader` (cool shadows / warm highlights + soft vignette) → ACES `OutputPass`. Includes rim lighting, warm practical lamps, and deterministic floating magic motes.
+
+## Stylized Ghibli Foliage (`scene/foliage.js`)
+- Custom Ghibli `ShaderMaterial` (blended radial sphere normals, Half-Lambert 3-stop chromatic ramp, fake SSS + rim glow, `receiveShadow = false` + `customDepthMaterial` dappled shadows, deterministic wind sway via `place.updateWind(t)`):
+  - `createGhibliTree(x, z, scale, 'green' | 'sakura' | 'golden')` — flared `LatheGeometry` trunk + fluffy crossed leaf-cluster cloud canopy.
+  - `createTieredTree(x, z, scale, 'spring')` — slender S-curved branching trunk + airy two-tier fine leaf spray.
+  - `createGhibliBushPlanter(x, z, withBlossoms)`, `createGrassTuft(x, y, z, scale)`, and `loadCustomGLB(url, targetHeight)`.
+
+## Character Options (R6 rig, 5.0 units tall)
+- Accessories: `cap`, `hair_short`, `hair_long`, `chef_hat`, `beanie`, `headphones`, `none`
+- Shirt styles: `hoodie`, `jacket`, `tshirt`, `apron`
+- Animations: `idle`, `walk`, `wave`, `point`, `laugh`, `cheer`, `dance`, `jump`, `sit`, `eat`, `phone`, `flip_burger`
+- Poses: `none`, `arms_up`, `shock`, `shrug`, `facepalm`, `head_down`, `point`
+- Faces (29): `neutral`, `talk_a`, `talk_b`, `talk_c`, `blink`, `smile`, `grin`, `laugh`, `happy`, `smug`, `side_eye`, `bored`, `worried`, `sad`, `cry`, `angry`, `furious`, `shocked`, `scared`, `surprised`, `suspicious`, `determined`, `nervous`, `sleepy`, `evil`, `confused`, `embarrassed`, `love`, `dead`
