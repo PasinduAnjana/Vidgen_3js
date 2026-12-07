@@ -10,13 +10,16 @@
      - **Poly Pizza** / **Sketchfab CC0** for hero props (cars, burger counters, trees, street lamps).
      Load with `GLTFLoader` (and `DRACOLoader` if compressed). Normalize scale once so 1 unit = 1 stud (a character is 5 units tall; a doorway
      is ~6.5 units tall; a story floor is ~12 units tall).
-  2. **Reusable seamless stylized PBR material pack (`assets/materials/` + `scene/materials.js`):**
-     The starter toolkit includes 12 1K seamless PBR material sets from `freestylized.com` (each with `albedo.png`, OpenGL `normal.png`,
+  2. **Reusable seamless stylized cartoony PBR materials (`assets/materials/` + `scene/materials.js`):**
+     The starter toolkit includes 12 seamless PBR material sets from `freestylized.com` (each with `albedo.png`, OpenGL `normal.png`,
      `roughness.png`, `metalness.png`, and optional `ao.png`): `brick_warm` (`bricks_wall_03`), `brick_cream` (`white_bricks_wall_01`),
      `plaster_painted` (`plaster_wall_01`, tintable), `wood_planks` (`wooden_planks_22`), `wood_dark` (`wood_02`), `asphalt_road` (`asphalt_01`),
      `sidewalk_paver` (`concrete_tiles_01`), `cobblestone` (`ground_tiles_21`), `diner_tile` (`floor_tiles_01`), `grass_stylized` (`grass_07`),
      `metal_painted` (`metal_01`, tintable), and `roof_shingles` (`roof_tiles_02`). Load them via
      `matPack.getMaterial(name, { repeat: [x, y], color, normalScale })`.
+     - **Creating new materials:** Always use **stylized cartoony PBR textures with high detail (`512×512` is fine)**.
+     - **Source order:** First check **`https://freestylized.com/all-textures/`** for a matching texture. **Only generate a new texture if it is not found there.**
+     - **No procedural math textures:** When generating new textures, **do not** generate procedural textures using math (no canvas noise/pixel loops or programmatic brick/wood grids). Instead, use **image generation** to create clean, seamless stylized textures.
   3. **Ghibli/BOTW Stylized Foliage (`scene/foliage.js`):**
      For bright, puffy painterly trees instead of faceted blocks, use a custom `ShaderMaterial` combining **blended radial sphere normals**,
      **Half-Lambert wrapped diffuse** mapped onto a vibrant 3-stop chromatic ramp (`uColorShadow -> uColorMid -> uColorHighlight`), **fake
@@ -25,6 +28,7 @@
      crisp dappled leaf shadows onto trunks and ground. Drive gentle wind sway purely from `t` (`updateWind(t)`).
 - A story needs 2-5 places, revisited from new angles. Typical: a main street, a home interior, a school or workplace, a shop or cafe, one
   special place for the twist.
+- **Prefer creating new scenes when suitable:** Do not default to recycling existing scenes if the story calls for a fresh setting. Proactively recommend building new story-specific places so each video feels distinct and tailored to its premise.
 
 ## 2. Building a place (do it as code, so it can be rebuilt)
 - One builder function per kind of place (`buildStreet(scene)`, `buildRoom(scene, kind)`, ...) that creates everything under a dedicated
@@ -40,6 +44,10 @@
   the plan says `"Hero at bed_side"` and not raw coordinates.
 - Ground height comes from a downward `THREE.Raycaster` (`(x, 50, z)` straight down `(0, -1, 0)`) against `place.ground`, not from one constant
   per place: roads sit lower than sidewalks (~0.3 units), and characters placed at sidewalk height float over the road.
+- **UV verification (mandatory on every scene):** Always check that UVs on all walls, floors, roofs, roads, furniture, and props are in the
+  **correct direction/orientation, scale, and proportions** — **no stretched, squashed, rotated, or unclear UVs**. Compute `repeat` from each
+  face's actual world width and height (e.g. `repeat: [width / tileSize, height / tileSize]`) so texel density stays consistent across surfaces,
+  and inspect UVs closely on the first test stills before planning shots.
 - After building, take 3-4 stills from where cameras will stand before planning anything.
 
 ## 3. Life and story in the place

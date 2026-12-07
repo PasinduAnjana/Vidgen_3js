@@ -13,7 +13,8 @@ Look here first when something looks wrong. Each entry: what you see -> why -> w
 | Face looks blurry in close-ups | Low-res texture or anisotropy left at 1 | Generate 1024×1024 PNG faces and set `tex.anisotropy = renderer.capabilities.getMaxAnisotropy()` |
 | Striped shadow artifacts (shadow acne) or floating shadows (peter-panning) | Default directional shadow bias | Set `sun.shadow.bias = -0.0005` and `sun.shadow.normalBias = 0.04` on `DirectionalLight` |
 | Shadows cut off mid-street | Shadow camera frustum too small | Size `sun.shadow.camera` (`left/right/top/bottom = ±55`, `near = 1`, `far = 160`) to cover the active place and call `updateProjectionMatrix()` |
-| World looks like a flat plastic toy set | Untextured `BoxGeometry` + flat lighting | Use CC0 glTF kits + PBR textures (`roughness`, `bumpMap`/`normalMap`) + `RoundedBoxGeometry` + directional sun + sky/fog (`world_and_light.md`) |
+| World looks like a flat plastic toy set | Untextured `BoxGeometry` + flat lighting | Use CC0 glTF kits + high-detail stylized cartoony PBR textures (`512×512`+ from `freestylized.com/all-textures/` or image-generated seamless textures, never procedural math) + `RoundedBoxGeometry` + directional sun + sky/fog (`world_and_light.md`) |
+| Textures look stretched, squashed, rotated, or unclear on walls/floors/props | UV scale, proportions, or direction do not match the mesh face dimensions | Compute `repeat` from real world face dimensions, check UV orientation on every mesh, and verify on test stills before planning shots |
 | Bloom washes out faces, signs, or brick details | `UnrealBloomPass` threshold too low (`< 0.85`) or radius/strength too high | Keep `threshold >= 0.92`, `strength: 0.14–0.24`, `radius: 0.28`, and window `emissiveIntensity <= 0.6` so only true light orbs glow |
 | Foliage/tree leaves look dark, muddy, or blotchy | Leaf cards self-shadowing (`receiveShadow = true`) or standard PBR killing shadow side | Use Ghibli Half-Lambert + SSS `ShaderMaterial` with radial sphere normals, `receiveShadow = false` on canopies, and `customDepthMaterial` for dappled ground shadows |
 | Colours shrill | Many competing hues (neon + pastel rainbow), not the saturation number | One colour world per place (a neon world is fine, a neon-pastel mix reads shrill) |
@@ -60,6 +61,7 @@ Look here first when something looks wrong. Each entry: what you see -> why -> w
 | Heads turn away after someone vanished | Others still look at the vanished character | After a vanish, look at fixed points |
 | A character arrives in a new place still looking at the old one | Character state carried across places | Reset look target, pose, and talking state per place; make `frame(t)` pure |
 | Body jumps round in one frame when a walk ends | Walk was still running when a turn began | End walks before the next turn; switch to big animations on a cut |
+| Characters feel stiff, frozen, or static | Idle with no micro-motion, gestures, or activity | Layer continuous breathing, weight shifts, gaze/head turns, blinking, expressive poses, and place-appropriate activity (`animation_and_effects.md` 2) |
 
 ## Effects & Lighting
 | You see | Why | Fix |
@@ -86,3 +88,4 @@ Look here first when something looks wrong. Each entry: what you see -> why -> w
 | Captions drift from the voice | `words.json` does not belong to `voice.wav` | Regenerate both together; make assembly refuse mismatching words |
 | Video too quiet | Voice not normalised | Normalise to `-15 LUFS` (`loudnorm=I=-15:TP=-1.5:LRA=11`) in assembly |
 | Recording does not match the script (match under 90 %) | Speaker changed words | Edit `script.txt` to what was said, align again |
+| Voice sounds robotic, flat, or rushed | Monotone TTS phrasing or missing pauses | Rewrite for conversational flow, add deliberate pauses at beats and dialogue turns, and adjust voice/prosody for emotion |

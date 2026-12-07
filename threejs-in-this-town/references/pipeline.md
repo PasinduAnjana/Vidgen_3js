@@ -165,6 +165,7 @@ sentence so common words ("we", "the", "next") never pick the wrong occurrence.
   talking state; park hidden characters at `y = -500` (`visible = false`) and never let others look at them.
 
 ## 7. Voice
+- **Natural, emotional delivery (never robotic):** Voiceovers and dialogs must have a natural conversational flow with genuine emotion, varied inflection, and well-placed pauses where necessary (before twists, after punchlines, and between dialogue beats). Tune TTS voice selection, prosody/pauses, and phrasing—or use expressive voice recordings—so it never sounds flat or mechanical.
 - **Zero-setup Node option (included in `tools/voice.mjs`):** `msedge-tts` with `wordBoundaryEnabled: true` generates natural neural narration (`voice.wav`), exact native word timings (`words.json`), 1–3 word caption chunks (`captions.json`), and a pacing report (words/s vs 3.5–4.7 target, max pause <= 0.8 s) in seconds with no large model downloads.
 - **100 % offline local option:** Kokoro text-to-speech (`kokoro-onnx` / `kokoro-js`) for placeholder or final voice; word timings with `faster-whisper` (`word_timestamps=True`). Decode audio with ffmpeg and pass PCM samples (avoid PyAV decoder issues).
 - Or the user's own recording / licensed AI voice: transcribe and align recognised words to `script.txt` with a sequence matcher (keep

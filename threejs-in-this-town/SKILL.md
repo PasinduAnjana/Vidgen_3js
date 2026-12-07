@@ -9,12 +9,12 @@ This skill is knowledge and a workflow, not a template. It tells you what viral 
 
 ## Principles
 1. **The story is king.** Hits share a production baseline (`references/viral_patterns.md`); the story decides. Protect the baseline, help sharpen the story, never replace the user's idea with your own.
-2. **The voice is the clock.** Script -> voice -> word times -> every event anchored to a spoken word.
-3. **Places, not shots, and places full of their people.** Few places, revisited; each place has the people who belong there; cut only for a reason. The tested default camera travels through a place like a player camera (wide lens, above head height); other camera styles are in `references/styles.md`.
+2. **The voice is the clock — and it must feel human.** Script -> voice -> word times -> every event anchored to a spoken word. Voice delivery must have a natural flow with real emotion (never robotic), using pauses where necessary so narration and dialogue breathe naturally.
+3. **Fresh, story-fit places full of living people.** Recommend creating **new scenes as suitable** for each story instead of always forcing stories into existing places. Few places per video, revisited; each place has the people who belong there; cut only for a reason. Always verify that UVs on every mesh are in the correct direction, scale, and proportions (no stretched or unclear UVs). Characters must always feel **alive, never static** — breathing, gesturing, reacting, and doing purposeful activity. The tested default camera travels through a place like a player camera (wide lens, above head height); other camera styles are in `references/styles.md`.
 4. **Look before you show.** Stills of every camera position, the first 3 s as a 0.25 s strip, faces at full size. The camera inside a tree, a wall or a person, and faces turned away from the camera (profile, backs of heads), are the most common failures.
 5. **One place first.** Build and render place 1 (5-15 s), get the user's yes, then the rest. Change one thing at a time.
 6. **Readable beats busy, and surprising beats flat.** In every style the viewer must see at once who, where and what happens. Within that, stage each sentence as boldly as it allows: bigger, funnier, stranger (`references/directing.md`). Never add story the script does not have. Random extras, effects and cuts that serve nothing make videos worse.
-7. **Real materials beat toy blocks.** Never settle for untextured pastel boxes unless the user explicitly asks for a retro toy look. Use CC0 glTF kits, PBR textures (brick, asphalt, wood, fabric), real sky/HDRI lighting, and ACES Filmic tone mapping (`references/world_and_light.md`).
+7. **Stylized cartoony PBR materials beat toy blocks and math textures.** Never settle for untextured pastel boxes unless the user explicitly asks for a retro toy look. Use CC0 glTF kits, high-detail stylized cartoony PBR textures (`512×512` is fine), real sky/HDRI lighting, and ACES Filmic tone mapping (`references/world_and_light.md`). Always check `https://freestylized.com/all-textures/` first; only generate a new texture if it is not found there, and **never generate procedural textures using math** — use **image generation** for seamless textures instead.
 8. **Fair play.** Never copy another channel's characters, faces, scripts, or videos. Use only CC0 or properly licensed 3D models, textures, fonts, music, and voices.
 
 ## What is fixed and what is free
@@ -42,8 +42,8 @@ Keep these three layers apart, also when you talk to the user:
 | # | Step | Read |
 |---|---|---|
 | 1 | Story: idea -> script. Rule stories: rule, hero, planted details, escalation, twist; other stories keep their own shape. **User approves.** | `story.md`, `viral_patterns.md` |
-| 2 | Voice and word times (local text-to-speech or the user's recording) | `pipeline.md` 7 |
-| 3 | Places and cast needed by this story (reuse, add what is missing), each place with its own people and the story's props | `world_and_light.md`, `characters_and_faces.md` |
+| 2 | Voice and word times (natural, emotional flow with pauses — never robotic) | `pipeline.md` 7 |
+| 3 | Places and cast needed by this story (recommend creating new scenes whenever suitable instead of always reusing existing ones; check UVs for direction, scale, and proportions), each place with living, active people and story props | `world_and_light.md`, `characters_and_faces.md` |
 | 4 | Plan **place 1 only**: per sentence what the viewer sees and the idea that makes it worth watching, camera route, beats per character, effects | `directing.md`, `camera_and_shots.md`, `animation_and_effects.md`, `pipeline.md` 6 |
 | 5 | Measure composition (people in frame, close-up share, field of view), one stills sheet; fix in one pass | `troubleshooting.md`, `pipeline.md` 9 |
 | 6 | Render place 1 + assemble, look at it yourself -> **user approves**. While they watch, build and check place 2 (do not render it yet) | `pipeline.md` 2, 8 |

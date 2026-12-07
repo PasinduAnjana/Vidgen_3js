@@ -34,9 +34,10 @@ One-page command & layout sheet (read this instead of the source code on every n
 - **Hand props (`scene/props.js`):** set `"prop": "burger" | "phone" | "cup" | "broom" | "box" | "none"` in character `beats`.
 - **Sound effects:** source free SFX from open libraries like `https://github.com/wyzowl/sfx-kit` and schedule them in `plan.sfx` (`[{"file": "assets/sfx/pop.wav", "at": "word#1", "volDb": -4}]`).
 
-## Stylized PBR Material Pack (`assets/materials/<name>/`, 1K from `freestylized.com`)
+## Stylized PBR Material Pack (`assets/materials/<name>/`, from `freestylized.com`)
 Each set has seamless `albedo.png`, OpenGL `normal.png`, `roughness.png`, `metalness.png`, and optional `ao.png`, loaded via `matPack.getMaterial(name, { repeat: [x, y], color, normalScale })`:
 - `brick_warm` (`bricks_wall_03`), `brick_cream` (`white_bricks_wall_01`), `plaster_painted` (`plaster_wall_01`, tintable), `wood_planks` (`wooden_planks_22`), `wood_dark` (`wood_02`), `asphalt_road` (`asphalt_01`), `sidewalk_paver` (`concrete_tiles_01`), `cobblestone` (`ground_tiles_21`), `diner_tile` (`floor_tiles_01`), `grass_stylized` (`grass_07`), `metal_painted` (`metal_01`, tintable), `roof_shingles` (`roof_tiles_02`).
+- **Adding new materials:** Use high-detail stylized cartoony PBR textures (`512×512` is fine). Check `https://freestylized.com/all-textures/` first; only generate a texture if it is not found there, and use **image generation** for seamless textures (never procedural math textures). Always verify UV direction, scale, and proportions on every mesh.
 
 ## Magical Cinematic Lighting & 2K Skyboxes (`assets/skyboxes/`)
 - Presets: `day` (`sky_09`), `golden_hour` (`sky_clouds_06`), `blue_hour` (`sky_clouds_12`), `night` (`sky_87`), `cold_room`, `warm_interior`, `danger`.

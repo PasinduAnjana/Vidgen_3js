@@ -18,6 +18,7 @@ This is a template, not a law: short stories can merge steps. What matters: one 
 - One sentence per line in `script.txt`; 3.5-4.7 spoken words per second; estimate length at about 3.7 words/s before recording.
 - Write numbers as words ("eighteen thirty-one"); digits make text-to-speech slow and captions wrong.
 - Names and exact numbers over vague words; dialogue lines in quotes make scenes ("What is going on?" I said.).
+- **Natural, emotional flow:** Write narration and dialogue so they sound like a real storyteller speaking, not a robotic script. Dialogs must flow naturally with conversational rhythm, clear emotional shifts, and intentional pauses (commas, periods, em-dashes, beat breaks) where necessary—especially before reveals, punchlines, and dialogue turns.
 - Every sentence should be showable: if the viewer cannot see it, rewrite it or plan an insert (a sign, a phone, a clock).
 - Plant 2-3 details early that come back. End on something that invites a comment or a part 2.
 

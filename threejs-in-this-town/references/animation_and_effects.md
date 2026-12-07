@@ -25,7 +25,10 @@
 - **A character lying down** (knocked over, asleep on the floor): rotate `rig.hip` around X by `+Math.PI / 2 * k` (with `k` easing out 0 -> 1
   over ~0.35 s) and lower `rig.hip.position.y` from `3.0` to `0.55` so the back rests flat on the floor.
 
-## 2. Acting without facial animation
+## 2. Acting without facial animation (characters must feel alive, never static)
+- **Live, never static:** Every character on screen must feel alive at all times — never frozen like a mannequin. Layer continuous subtle motion
+  (breathing, weight shifts, slight head turns, blinking, gaze tracking, expressive hand/arm gestures, and reactions to speech and surroundings)
+  on top of clear beats and place-appropriate activity.
 - Pose to pose: 1-3 key poses per sentence; anticipation 4-8 frames, the move, 10-20 % overshoot, settle 6-12 frames, then a moving hold
   (tiny drift, never a dead freeze). Useful poses: `arms_up`, `shock` (arms out, lean back), `point`, `shrug`, `hand_to_mouth`, `facepalm`,
   `head_down`, `look_up`.
