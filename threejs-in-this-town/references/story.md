@@ -15,7 +15,8 @@ Propose, explain why in one line per change, and build only after the user says 
 This is a template, not a law: short stories can merge steps. What matters: one rule, one hero, escalation, a payoff.
 
 ## Writing rules
-- One sentence per line in `script.txt`; 3.5-4.7 spoken words per second; estimate length at about 3.7 words/s before recording.
+- One sentence per line in `script.txt`; leave a **blank line** (or `[scene]`) between scenes or major story beats so `voice.mjs` inserts a clean scene pause (`0.75s`) on top of the automatic sentence pause (`0.38s`). Use `[pause 0.6]` on its own line or inline for extra dramatic beats.
+- Natural, easy-to-comprehend speaking speed: **2.4–3.3 spoken words per second** (estimate length at ~2.8 words/s including pauses before recording). Never speed up the voice so much that listeners struggle to follow.
 - Write numbers as words ("eighteen thirty-one"); digits make text-to-speech slow and captions wrong.
 - Names and exact numbers over vague words; dialogue lines in quotes make scenes ("What is going on?" I said.).
 - **Natural, emotional flow:** Write narration and dialogue so they sound like a real storyteller speaking, not a robotic script. Dialogs must flow naturally with conversational rhythm, clear emotional shifts, and intentional pauses (commas, periods, em-dashes, beat breaks) where necessary—especially before reveals, punchlines, and dialogue turns.

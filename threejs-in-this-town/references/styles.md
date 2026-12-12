@@ -65,7 +65,7 @@ the same frame in the three looks below as one sheet, and ask one question: "Whi
 - None in the file, the user adds them in the app: possible; app captions are less exact.
 
 ## Voice
-- ★ A free local text-to-speech voice: tested. Pick a lively one; 3.5-4.7 words per second.
+- ★ A free local text-to-speech voice: tested. Pick a lively, clear voice at a natural comprehension pace (**2.4–3.3 words per second**, `--rate +0%`) with clean sentence (`0.38s`) and scene (`0.75s`) pauses.
 - The user's own recording, or a licensed AI voice, aligned to the script: tested.
 - Delivery: lively storyteller or flat eerie narrator (both work when intentional).
 - Extra voices for dialogue lines: possible; one file per line, aligned the same way.
@@ -97,7 +97,7 @@ The checks in this skill (plan check, composition measure, quality report) use t
 | Close-ups in a row | none | deliberate reaction close-up rhythm is a style choice |
 | Big shock faces | ~2 per video | more turns comic into grim |
 | Field of view for close faces | 30-45 | wider distorts the face: fine when distortion is the joke |
-| Narrator | 3.5-4.7 words/s, lively | flat eerie narrator is slower and lower |
+| Narrator | 2.4-3.3 words/s, clear & lively with sentence/scene pauses | flat eerie narrator is slower and lower |
 | Saturation inside a place | 0.45-0.75 | neon or washed-out world is a look of its own |
 
 ## The same in every style

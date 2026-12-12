@@ -5,7 +5,7 @@ One-page command & layout sheet (read this instead of the source code on every n
 ## Commands
 | Command | Purpose |
 |---|---|
-| `node tools/voice.mjs <script.txt> [outDir] [--voice en-US-AndrewNeural] [--rate +12%]` | Generate `voice.wav`, exact native word timings `words.json`, and 1–3 word `captions.json` + pacing report |
+| `node tools/voice.mjs <script.txt> [outDir] [--voice en-US-AndrewNeural] [--rate +0%] [--sentence-pause 0.38] [--scene-pause 0.75]` | Generate `voice.wav` with natural comprehension speed (2.4–3.3 words/s) and clean pauses between sentences (`0.38s`) and scenes (blank line / `[scene]` = `0.75s`, or `[pause 0.6]`), plus `words.json` and `captions.json` |
 | `node tools/resolve-plan.mjs <plan.json> [words.json]` | Resolve word anchors (`word#1+0.2`) to seconds and run plan rule checks |
 | `node tools/stills.mjs <plan.json> [out.png]` | Render a compact stills contact sheet + print composition report (no full render) |
 | `node tools/render.mjs <plan.json> [out.mp4] [--voice voice.wav] [--music bgm.mp3]` | Render native 1080×1920 @ 30 fps frames, mix voice (-15 LUFS) + optional music/SFX, and encode master + phone copy |

@@ -88,4 +88,4 @@ Look here first when something looks wrong. Each entry: what you see -> why -> w
 | Captions drift from the voice | `words.json` does not belong to `voice.wav` | Regenerate both together; make assembly refuse mismatching words |
 | Video too quiet | Voice not normalised | Normalise to `-15 LUFS` (`loudnorm=I=-15:TP=-1.5:LRA=11`) in assembly |
 | Recording does not match the script (match under 90 %) | Speaker changed words | Edit `script.txt` to what was said, align again |
-| Voice sounds robotic, flat, or rushed | Monotone TTS phrasing or missing pauses | Rewrite for conversational flow, add deliberate pauses at beats and dialogue turns, and adjust voice/prosody for emotion |
+| Voice sounds robotic, too fast to comprehend, or sentences run straight into each other | Sped-up `--rate` (`+8%`/`+12%`) or whole script fed as one flat block without pauses | Use `--rate +0%` (target `2.4–3.3 words/s`), put one sentence per line in `script.txt` (automatic `0.38s` sentence pause), separate scenes with a blank line (`0.75s` scene pause), and add `[pause 0.6]` on dramatic beats |
