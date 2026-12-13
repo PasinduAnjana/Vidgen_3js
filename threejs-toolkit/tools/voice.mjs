@@ -8,7 +8,7 @@ const args = process.argv.slice(2);
 const scriptPath = args[0];
 if (!scriptPath) {
   console.error(
-    'Usage: node tools/voice.mjs <script.txt> [outDir] [--voice en-US-AndrewNeural] [--rate +0%] [--pitch +0Hz] [--sentence-pause 0.38] [--scene-pause 0.75]'
+    'Usage: node tools/voice.mjs <script.txt> [outDir] [--voice en-US-AndrewNeural] [--rate +4%] [--pitch +5Hz] [--sentence-pause 0.28] [--scene-pause 0.55]'
   );
   process.exit(1);
 }
@@ -20,10 +20,10 @@ const getFlag = (name, fallback) => {
 
 const outDir = args[1] && !args[1].startsWith('--') ? args[1] : path.dirname(scriptPath);
 const voiceName = getFlag('--voice', 'en-US-AndrewNeural');
-const rate = getFlag('--rate', '+0%');
-const pitch = getFlag('--pitch', '+0Hz');
-const sentencePause = Math.max(0, Number(getFlag('--sentence-pause', '0.38')) || 0.38);
-const scenePause = Math.max(0, Number(getFlag('--scene-pause', '0.75')) || 0.75);
+const rate = getFlag('--rate', '+4%');
+const pitch = getFlag('--pitch', '+5Hz');
+const sentencePause = Math.max(0, Number(getFlag('--sentence-pause', '0.28')) || 0.28);
+const scenePause = Math.max(0, Number(getFlag('--scene-pause', '0.55')) || 0.55);
 
 const rawScript = fs.readFileSync(scriptPath, 'utf8').trim();
 if (!rawScript) {
@@ -304,7 +304,7 @@ fs.writeFileSync(captionsPath, JSON.stringify(captions, null, 2));
 // Cleanup tmp dir
 fs.rmSync(tmpDir, { recursive: true, force: true });
 
-// Pacing report (natural storytelling: 2.4-3.3 words/s, clean sentence & scene pauses)
+// Pacing report (natural lively storytelling: 2.9-3.6 words/s, clean sentence & scene pauses)
 const totalDur = words.length ? words[words.length - 1].e : 0;
 const spokenSpan = words.length ? Math.max(0.01, words[words.length - 1].e - words[0].s) : 0;
 const wps = spokenSpan > 0 ? words.length / spokenSpan : 0;
@@ -315,14 +315,14 @@ for (let i = 1; i < words.length; i++) {
 }
 
 console.log(
-  `Generated voice (${voiceName}, rate ${rate}, sentencePause ${sentencePause}s, scenePause ${scenePause}s):`
+  `Generated voice (${voiceName}, rate ${rate}, pitch ${pitch}, sentencePause ${sentencePause}s, scenePause ${scenePause}s):`
 );
 console.log(`  Audio:    ${wavPath} (${cursorSec.toFixed(2)}s)`);
 console.log(`  Words:    ${wordsPath} (${words.length} words across ${segments.length} sentences)`);
 console.log(`  Captions: ${captionsPath} (${captions.length} chunks)`);
 console.log(
-  `  Speed:    ${wps.toFixed(2)} words/s (target 2.4-3.3 for clear comprehension) | Max pause: ${maxPause.toFixed(2)}s`
+  `  Speed:    ${wps.toFixed(2)} words/s (target 2.9-3.6 natural speed) | Max pause: ${maxPause.toFixed(2)}s`
 );
-if (wps < 2.3 || wps > 3.4) {
-  console.log(`  Tip: adjust --rate (e.g. --rate -5% or --rate +4%) to hit 2.4-3.3 words/s.`);
+if (wps < 2.8 || wps > 3.7) {
+  console.log(`  Tip: adjust --rate (e.g. --rate +2% or --rate +7%) to hit 2.9-3.6 words/s.`);
 }

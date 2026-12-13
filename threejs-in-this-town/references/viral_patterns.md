@@ -61,7 +61,7 @@ and check these numbers against them.
 ## 6. Captions, voice, sound
 - Captions in every hit, every word in sync. Two styles: small bold text in the lower third, 1-3 words (most recent game-style hits),
   or one big word in the middle (soft-render channels). Stressed word in yellow.
-- Narrator: lively, expressive, and **easy to comprehend** — **2.4–3.3 words per second** with clear breathing pauses between sentences (~0.35–0.45 s) and scene transitions (~0.65–0.85 s), median pitch 170-213 Hz. Never rush straight from one sentence or scene into the next. A flat, eerie narrator is a valid style choice; a rushed or flat voice by accident makes the story hard to follow.
+- Narrator: lively, expressive, and **natural speed** — **2.9–3.6 words per second** (neither rushed nor sluggish) with a **slightly high-pitched, cartoony tone** (`+5Hz` lift, upbeat and engaging without sounding like a baby voice) and crisp pauses between sentences (~0.25–0.32 s) and scene transitions (~0.50–0.65 s). Never rush straight from one sentence or scene into the next, and never drag so slow that the video loses energy.
 - Never silent: about -14 to -16 LUFS, music or room sound 8-12 dB under the voice, sound effects on visible events.
 
 ## 7. What screams "low effort" (avoid)

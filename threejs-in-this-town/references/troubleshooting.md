@@ -61,7 +61,8 @@ Look here first when something looks wrong. Each entry: what you see -> why -> w
 | Heads turn away after someone vanished | Others still look at the vanished character | After a vanish, look at fixed points |
 | A character arrives in a new place still looking at the old one | Character state carried across places | Reset look target, pose, and talking state per place; make `frame(t)` pure |
 | Body jumps round in one frame when a walk ends | Walk was still running when a turn began | End walks before the next turn; switch to big animations on a cut |
-| Characters feel stiff, frozen, or static | Idle with no micro-motion, gestures, or activity | Layer continuous breathing, weight shifts, gaze/head turns, blinking, expressive poses, and place-appropriate activity (`animation_and_effects.md` 2) |
+| Characters feel stiff, frozen in static poses, or don't lip-sync while talking | Static poses held too long, missing talking body language, or lip-sync skipped on expressive faces | Keep characters actively moving and gesturing (`talking: true` triggers automatic talking gestures + lip-sync across expressive faces in `animations.js`), avoid long static pose holds, and vary animations (`animation_and_effects.md` 2) |
+| Characters, props, or walls overlap, clip into each other, float, or show visual artifacts | Missing post-creation overlap & artifact inspection | Always run `tools/stills.mjs` (`window.checkOverlaps(t)`) and visually inspect stills after creating any scene, prop, or cast placement; fix all clipping/overlaps/z-fighting before rendering |
 
 ## Effects & Lighting
 | You see | Why | Fix |
@@ -88,4 +89,4 @@ Look here first when something looks wrong. Each entry: what you see -> why -> w
 | Captions drift from the voice | `words.json` does not belong to `voice.wav` | Regenerate both together; make assembly refuse mismatching words |
 | Video too quiet | Voice not normalised | Normalise to `-15 LUFS` (`loudnorm=I=-15:TP=-1.5:LRA=11`) in assembly |
 | Recording does not match the script (match under 90 %) | Speaker changed words | Edit `script.txt` to what was said, align again |
-| Voice sounds robotic, too fast to comprehend, or sentences run straight into each other | Sped-up `--rate` (`+8%`/`+12%`) or whole script fed as one flat block without pauses | Use `--rate +0%` (target `2.4–3.3 words/s`), put one sentence per line in `script.txt` (automatic `0.38s` sentence pause), separate scenes with a blank line (`0.75s` scene pause), and add `[pause 0.6]` on dramatic beats |
+| Voice sounds robotic, too fast/too slow, too babyish, or sentences run straight into each other | Wrong `--rate`/`--pitch` or missing sentence/scene pauses | Use natural speed `--rate +4%` (target `2.9–3.6 words/s`), slightly high-pitched cartoony `--pitch +5Hz` (not squeaky/babyish), one sentence per line (`0.28s` sentence pause), blank line between scenes (`0.55s` scene pause), and `[pause 0.5]` for dramatic beats |

@@ -28,7 +28,7 @@
      crisp dappled leaf shadows onto trunks and ground. Drive gentle wind sway purely from `t` (`updateWind(t)`).
 - A story needs 2-5 places, revisited from new angles. Typical: a main street, a home interior, a school or workplace, a shop or cafe, one
   special place for the twist.
-- **Prefer creating new scenes when suitable:** Do not default to recycling existing scenes if the story calls for a fresh setting. Proactively recommend building new story-specific places so each video feels distinct and tailored to its premise.
+- **ALWAYS build new story-specific scenes instead of recycling starter places:** Do NOT force a new story into the 4 starter scenes (`main_street`, `park`, `bedroom`, `diner_interior`). Every new video should normally introduce **new custom-built places** in `scene/places.js` (registered in `PLACE_BUILDERS` in `scene/main.js`) tailored to its premise and props. Only reuse an existing place if it is a genuinely exact match for the story and the user approves reusing it.
 
 ## 2. Building a place (do it as code, so it can be rebuilt)
 - One builder function per kind of place (`buildStreet(scene)`, `buildRoom(scene, kind)`, ...) that creates everything under a dedicated
@@ -48,7 +48,7 @@
   **correct direction/orientation, scale, and proportions** — **no stretched, squashed, rotated, or unclear UVs**. Compute `repeat` from each
   face's actual world width and height (e.g. `repeat: [width / tileSize, height / tileSize]`) so texel density stays consistent across surfaces,
   and inspect UVs closely on the first test stills before planning shots.
-- After building, take 3-4 stills from where cameras will stand before planning anything.
+- **Post-creation overlap & artifact check (mandatory):** After creating or editing any place, prop, or cast layout, always run `tools/stills.mjs` (which executes `window.checkOverlaps(t)`) and inspect the 3-4 stills closely for **overlaps or visual artifacts**: characters clipping into walls, counters, furniture, or each other; props intersecting; floating or sunken objects; z-fighting; stretched/rotated UVs; or camera clipping. Fix every overlap/artifact before planning or rendering.
 
 ## 3. Life and story in the place
 - **Every place has its people** (unless emptiness is the story: then show it on purpose). Before planning shots, write down who belongs in

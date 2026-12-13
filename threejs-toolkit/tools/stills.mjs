@@ -25,9 +25,12 @@ try {
 
   const frames = [];
   const metrics = [];
+  const overlapWarnings = [];
   for (const t of times) {
     const m = await page.evaluate((time) => window.measureComposition(time), t);
-    metrics.push(m);
+    const ov = await page.evaluate((time) => window.checkOverlaps(time), t);
+    metrics.push({ ...m, overlaps: ov.issueCount });
+    if (ov.issueCount > 0) overlapWarnings.push(ov);
     const dataUrl = await page.evaluate(() => {
       const c = document.createElement('canvas');
       c.width = 360; c.height = 640;
@@ -68,8 +71,16 @@ try {
 
   fs.writeFileSync(outPath, Buffer.from(sheetB64, 'base64'));
   console.log(`Saved stills contact sheet -> ${outPath}`);
-  console.log('Composition report:');
+  console.log('Composition & overlap report:');
   console.table(metrics);
+  if (overlapWarnings.length > 0) {
+    console.warn('Overlap / clipping warnings detected (fix before rendering!):');
+    for (const w of overlapWarnings) {
+      console.warn(`  t=${w.t}s: ${w.issues.join(' | ')}`);
+    }
+  } else {
+    console.log('Overlap check: 0 overlaps/clipping issues detected.');
+  }
 } finally {
   await close();
 }

@@ -159,6 +159,10 @@ window.renderFrame = (t) => {
     activeMoodKey = moodKey;
   }
 
+  // Determine if narration/speech is currently active (closes mouths during pauses!)
+  const hasCaptions = Array.isArray(plan.captions) && plan.captions.length > 0;
+  const isSpeakingNow = !hasCaptions || plan.captions.some((c) => t >= c.from && t <= c.to);
+
   let idx = 0;
   for (const [id, rig] of cast.entries()) {
     const beats = plan.beats?.[id] || [];
@@ -181,6 +185,7 @@ window.renderFrame = (t) => {
       pose: st.pose,
       face: st.face,
       talking: st.talking,
+      isSpeakingNow,
       lookAt: lookVec,
       phase: idx * 1.37,
     });
@@ -232,6 +237,63 @@ window.measureComposition = (t) => {
     fov: Number(camera.fov.toFixed(1)),
     camY: Number(camera.position.y.toFixed(2)),
   };
+};
+
+// Post-creation overlap & clipping checker (characters, buildings, props, camera, ground contact)
+window.checkOverlaps = (t) => {
+  window.renderFrame(t);
+  const issues = [];
+  const visibleRigs = [];
+
+  for (const [id, rig] of cast.entries()) {
+    if (!rig.root.visible) continue;
+    const p = rig.root.position;
+    const groundY = place.getGroundY(p.x, p.z);
+    if (Math.abs(p.y - groundY) > 0.25) {
+      issues.push(`ground_gap: ${id} at y=${p.y.toFixed(2)} vs ground=${groundY.toFixed(2)}`);
+    }
+    // Tight torso/body box (avoids false positives from extended arms)
+    const bodyBox = new THREE.Box3(
+      new THREE.Vector3(p.x - 0.65, p.y + 0.35, p.z - 0.45),
+      new THREE.Vector3(p.x + 0.65, p.y + 4.85, p.z + 0.45)
+    );
+    visibleRigs.push({ id, rig, box: bodyBox });
+  }
+
+  // 1. Character-to-character overlaps
+  for (let i = 0; i < visibleRigs.length; i++) {
+    for (let j = i + 1; j < visibleRigs.length; j++) {
+      if (visibleRigs[i].box.intersectsBox(visibleRigs[j].box)) {
+        issues.push(`char_overlap: ${visibleRigs[i].id} <-> ${visibleRigs[j].id}`);
+      }
+    }
+  }
+
+  // 2. Character-to-building/wall clipping & camera clipping
+  const camBox = new THREE.Box3().setFromCenterAndSize(camera.position, new THREE.Vector3(0.6, 0.6, 0.6));
+  const checkGroup = (group, label) => {
+    if (!group) return;
+    group.traverse((obj) => {
+      if (!obj.isMesh || !obj.visible) return;
+      const box = new THREE.Box3().setFromObject(obj);
+      if (box.isEmpty()) return;
+      // Ignore flat ground/floor planes
+      const size = box.getSize(new THREE.Vector3());
+      if (size.y < 0.15) return;
+      if (camBox.intersectsBox(box)) {
+        issues.push(`cam_clip(${label}): ${obj.name || 'mesh'}`);
+      }
+      for (const { id, box: cBox } of visibleRigs) {
+        if (cBox.intersectsBox(box)) {
+          issues.push(`${label}_clip: ${id} -> ${obj.name || 'mesh'}`);
+        }
+      }
+    });
+  };
+  checkGroup(place.buildings, 'wall');
+  checkGroup(place.props, 'prop');
+
+  return { t: Number(t.toFixed(2)), issueCount: issues.length, issues: [...new Set(issues)] };
 };
 
 window.renderMaterialSheet = () => {

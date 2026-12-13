@@ -5,9 +5,9 @@ One-page command & layout sheet (read this instead of the source code on every n
 ## Commands
 | Command | Purpose |
 |---|---|
-| `node tools/voice.mjs <script.txt> [outDir] [--voice en-US-AndrewNeural] [--rate +0%] [--sentence-pause 0.38] [--scene-pause 0.75]` | Generate `voice.wav` with natural comprehension speed (2.4–3.3 words/s) and clean pauses between sentences (`0.38s`) and scenes (blank line / `[scene]` = `0.75s`, or `[pause 0.6]`), plus `words.json` and `captions.json` |
+| `node tools/voice.mjs <script.txt> [outDir] [--voice en-US-AndrewNeural] [--rate +4%] [--pitch +5Hz] [--sentence-pause 0.28] [--scene-pause 0.55]` | Generate `voice.wav` at natural speed (2.9–3.6 words/s) with a slightly high-pitched cartoony lift (`+5Hz`, not babyish) and crisp pauses between sentences (`0.28s`) and scenes (`0.55s`), plus `words.json` and `captions.json` |
 | `node tools/resolve-plan.mjs <plan.json> [words.json]` | Resolve word anchors (`word#1+0.2`) to seconds and run plan rule checks |
-| `node tools/stills.mjs <plan.json> [out.png]` | Render a compact stills contact sheet + print composition report (no full render) |
+| `node tools/stills.mjs <plan.json> [out.png]` | Render a compact stills contact sheet + print composition & overlap/clipping report (no full render) |
 | `node tools/render.mjs <plan.json> [out.mp4] [--voice voice.wav] [--music bgm.mp3]` | Render native 1080×1920 @ 30 fps frames, mix voice (-15 LUFS) + optional music/SFX, and encode master + phone copy |
 | `node tools/report.mjs <video.mp4> [plan.resolved.json]` | Post-render QA report (brightness, saturation, flicker, loudness, composition) + 0.25 s hook strip |
 | `node tools/fetch-freestylized.mjs [matName ...]` | Download/update 1K PBR sets from `freestylized.com` into `assets/materials/` |
@@ -16,7 +16,13 @@ One-page command & layout sheet (read this instead of the source code on every n
 
 > **Speed:** Uses hardware WebGL by default (~0.44 s/frame at 1080×1920 with MSAA + bloom). Set `SWIFTSHADER=1` only if a machine has no GPU.
 
-## Built-in Places & Anchors (`"place"` in `plan.json`)
+## Creating New Scenes (REQUIRED by Default for New Stories)
+> **Do NOT force every video into the 4 starter scenes below.** They are starter examples, not a fixed list. Whenever a story calls for a different setting (e.g., classroom, grocery store, courtroom, subway, alley, rooftop, office, lab), **build a new scene**:
+> 1. Add a new builder `export function build<PlaceName>(scene, matPack)` in `scene/places.js` (returning `{ root, buildings, props, foliage, ground, anchors, getGroundY, updateWind }`) using stylized PBR textures (`freestylized.com/all-textures/` first, or image-generated seamless textures — never procedural math).
+> 2. Import and register it in `PLACE_BUILDERS` in `scene/main.js`.
+> 3. Verify UV direction/scale/proportions and run `node tools/stills.mjs <plan.json>` to confirm zero overlaps or visual artifacts.
+
+## Starter Example Places & Anchors (`"place"` in `plan.json` — reuse only if the story truly fits)
 ### `main_street` (default)
 - Street runs along **X** (`x = -45..45`), road center `z = 0` (`y = 0`, width `14`), north sidewalk `z = -12..-7` (`y = 0.28`), storefronts along `z = -13.5` facing `+Z`.
 - Anchors: `hero_start` `[0, 0.28, -9.2]`, `friend_spot` `[3.6, 0.28, -8.8]`, `cafe_front` `[-4.5, 0.28, -9.5]`, `crosswalk` `[0, 0, -2.0]`, `crowd_1` `[-6.5, 0.28, -8.6]`, `crowd_2` `[6.2, 0.28, -9.2]`, `crowd_3` `[-11.0, 0.28, -9.0]`.
