@@ -106,6 +106,18 @@ export async function launchSceneBrowser(plan, opts = {}) {
   const projectDir = opts.projectDir ? path.resolve(opts.projectDir) : null;
   const { server, port } = await startStaticServer(ROOT_DIR, projectDir);
   const extensions = discoverProjectExtensions(projectDir);
+  // Auto-hydrate captions.json & words.json from projectDir if omitted from plan
+  const hydratedPlan = { ...plan };
+  if (projectDir) {
+    const capFile = path.join(projectDir, 'captions.json');
+    if ((!Array.isArray(hydratedPlan.captions) || hydratedPlan.captions.length === 0) && fs.existsSync(capFile)) {
+      hydratedPlan.captions = JSON.parse(fs.readFileSync(capFile, 'utf8'));
+    }
+    const wordsFile = path.join(projectDir, 'words.json');
+    if ((!Array.isArray(hydratedPlan.words) || hydratedPlan.words.length === 0) && fs.existsSync(wordsFile)) {
+      hydratedPlan.words = JSON.parse(fs.readFileSync(wordsFile, 'utf8'));
+    }
+  }
   const executablePath = findChromeExecutable();
   const useSoftware = process.env.SWIFTSHADER === '1';
   const args = [
@@ -126,7 +138,7 @@ export async function launchSceneBrowser(plan, opts = {}) {
   await page.setViewport({ width: 1080, height: 1920, deviceScaleFactor: 1 });
   await page.goto(`http://127.0.0.1:${port}/scene/index.html`, { waitUntil: 'networkidle0' });
   await page.waitForFunction(() => window.__READY__ === true, { timeout: 20000 });
-  await page.evaluate((p, ext) => window.loadPlan(p, ext), plan, extensions);
+  await page.evaluate((p, ext) => window.loadPlan(p, ext), hydratedPlan, extensions);
 
   return {
     browser,

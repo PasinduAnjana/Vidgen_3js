@@ -104,6 +104,7 @@ function getBeatState(beats, t, anchorMap) {
   let visible = true;
   let prop = 'none';
   let speed = 8.0;
+  let explicitY = false;
 
   let prevSnap = null;
   let lastBeatAt = -10;
@@ -122,7 +123,10 @@ function getBeatState(beats, t, anchorMap) {
       pos = [...anchorMap[b.anchor].pos];
       yaw = anchorMap[b.anchor].yaw;
     }
-    if (b.pos) pos = [...b.pos];
+    if (b.pos) {
+      pos = [...b.pos];
+      explicitY = b.pos[1] !== undefined && b.pos[1] !== null;
+    }
     if (b.yaw !== undefined) yaw = b.yaw;
     if (b.anim !== undefined) anim = b.anim;
     if (b.pose !== undefined) pose = b.pose;
@@ -165,7 +169,7 @@ function getBeatState(beats, t, anchorMap) {
     }
   }
 
-  return { pos, yaw, anim, pose, face, talking, lookAt, visible, prop, speed, prevState, blend };
+  return { pos, yaw, anim, pose, face, talking, lookAt, visible, prop, speed, explicitY, prevState, blend };
 }
 
 async function loadProjectExtensions(newPlan, extensions = {}) {
@@ -244,7 +248,9 @@ window.renderFrame = (t) => {
     const beats = plan.beats?.[id] || [];
     const st = getBeatState(beats, t, place.anchors);
     rig.root.visible = st.visible;
-    rig.root.position.set(st.pos[0], place.getGroundY(st.pos[0], st.pos[2]), st.pos[2]);
+    const groundY = place.getGroundY(st.pos[0], st.pos[2]);
+    const finalY = st.explicitY && st.pos[1] > groundY + 0.05 ? st.pos[1] : groundY;
+    rig.root.position.set(st.pos[0], finalY, st.pos[2]);
     rig.root.rotation.set(0, st.yaw, 0);
     rig.setWhiteFlash(0);
     attachHandProp(rig, st.prop);

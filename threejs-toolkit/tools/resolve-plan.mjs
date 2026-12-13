@@ -8,8 +8,11 @@ if (!planPath) {
   process.exit(1);
 }
 
+const planDir = path.dirname(path.resolve(planPath));
+const defaultWordsPath = path.join(planDir, 'words.json');
+const resolvedWordsPath = wordsPath || (fs.existsSync(defaultWordsPath) ? defaultWordsPath : null);
 const plan = JSON.parse(fs.readFileSync(planPath, 'utf8'));
-const words = wordsPath && fs.existsSync(wordsPath) ? JSON.parse(fs.readFileSync(wordsPath, 'utf8')) : [];
+const words = resolvedWordsPath && fs.existsSync(resolvedWordsPath) ? JSON.parse(fs.readFileSync(resolvedWordsPath, 'utf8')) : [];
 
 // Build word -> occurrences map
 const byWord = new Map();
@@ -47,10 +50,26 @@ function walkResolve(obj) {
   return obj;
 }
 
-const resolved = words.length > 0 ? walkResolve(plan) : plan;
+const resolved = words.length > 0 ? walkResolve(plan) : { ...plan };
+
+// Auto-embed sibling words.json and captions.json when not already in plan
+if ((!Array.isArray(resolved.words) || resolved.words.length === 0) && words.length > 0) {
+  resolved.words = words;
+}
+const defaultCaptionsPath = path.join(planDir, 'captions.json');
+if ((!Array.isArray(resolved.captions) || resolved.captions.length === 0) && fs.existsSync(defaultCaptionsPath)) {
+  resolved.captions = JSON.parse(fs.readFileSync(defaultCaptionsPath, 'utf8'));
+}
 
 // Rule checks
 const warnings = [];
+if (words.length > 0) {
+  const lastWordEnd = words[words.length - 1].e || 0;
+  const planDur = resolved.duration || Math.max(...(resolved.shots || []).map((s) => s.to || 0), 0);
+  if (planDur > 0 && planDur < lastWordEnd + 0.3) {
+    warnings.push(`plan.duration (${planDur}s) is shorter than last spoken word + tail (${(lastWordEnd + 0.3).toFixed(2)}s).`);
+  }
+}
 const castIds = new Set((resolved.cast || []).map((c) => c.id));
 let prevClose = false;
 for (let i = 0; i < (resolved.shots || []).length; i++) {

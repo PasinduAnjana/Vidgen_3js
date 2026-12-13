@@ -8,7 +8,7 @@ One-page command & layout sheet (read this instead of the source code on every n
 | `node tools/voice.mjs <script.txt> [outDir] [--voice en-US-AndrewNeural] [--rate +4%] [--pitch +5Hz] [--sentence-pause 0.28] [--scene-pause 0.55]` | Generate `voice.wav` at natural speed (2.9–3.6 words/s) with a slightly high-pitched cartoony lift (`+5Hz`, not babyish) and crisp pauses between sentences (`0.28s`) and scenes (`0.55s`), plus `words.json` and `captions.json` |
 | `node tools/resolve-plan.mjs <plan.json> [words.json]` | Resolve word anchors (`word#1+0.2`) to seconds and run plan rule checks |
 | `node tools/stills.mjs <plan.json> [out.png]` | Render a compact stills contact sheet + print composition & overlap/clipping report (no full render) |
-| `node tools/render.mjs <plan.json> [out.mp4] [--voice voice.wav] [--music bgm.mp3]` | Render native 1080×1920 @ 30 fps frames, mix voice (-15 LUFS) + optional music/SFX, and encode master + phone copy |
+| `node tools/render.mjs <plan.json> [out.mp4] [--voice voice.wav] [--music bgm.mp3] [--workers 2] [--resume]` | Render native 1080×1920 @ 30 fps frames (parallel workers optional; fresh render clears stale frames unless `--resume`), mix voice (-15 LUFS) + sidechain-ducked music/SFX, and encode master + phone copy |
 | `node tools/report.mjs <video.mp4> [plan.resolved.json]` | Post-render QA report (brightness, saturation, flicker, loudness, composition) + 0.25 s hook strip |
 | `node tools/fetch-freestylized.mjs [matName ...]` | Download/update 1K PBR sets from `freestylized.com` into `assets/materials/` |
 | `node tools/fetch-skyboxes.mjs` | Download 2K cubemap skyboxes from `freestylized.com` into `assets/skyboxes/` |
@@ -56,10 +56,10 @@ One-page command & layout sheet (read this instead of the source code on every n
 ## Stylized PBR Material Pack (`assets/materials/<name>/`, from `freestylized.com`)
 Each set has seamless `albedo.png`, OpenGL `normal.png`, `roughness.png`, `metalness.png`, and optional `ao.png`, loaded via `matPack.getMaterial(name, { repeat: [x, y], color, normalScale })`:
 - `brick_warm` (`bricks_wall_03`), `brick_cream` (`white_bricks_wall_01`), `plaster_painted` (`plaster_wall_01`, tintable), `wood_planks` (`wooden_planks_22`), `wood_dark` (`wood_02`), `asphalt_road` (`asphalt_01`), `sidewalk_paver` (`concrete_tiles_01`), `cobblestone` (`ground_tiles_21`), `diner_tile` (`floor_tiles_01`), `grass_stylized` (`grass_07`), `metal_painted` (`metal_01`, tintable), `roof_shingles` (`roof_tiles_02`).
-- **Asset & geometry standard (high quality, NOT high poly):** Build clean low-to-mid poly meshes with strong readable silhouettes, beveled corners (`RoundedBoxGeometry`), layered trims/frames, and grounded contact shadows — never bloated high-poly geometry and never bare untextured boxes.
+- **Asset & geometry standard (studio-quality 3D):** Build detailed, studio-grade stylized meshes with crisp silhouettes, beveled corners (`RoundedBoxGeometry`), layered architectural trims/frames/ceilings, and world-scaled UVs (`import { makeWorldUVBox } from '/scene/places.js'`) so textures never stretch or rotate incorrectly. High-detail meshes are welcome for hero props and environments; never leave bare untextured boxes.
 - **Adding new materials (NO math/procedural textures):**
   1. Check **`https://freestylized.com/all-textures/`** first for common stylized PBR materials (brick, wood, stone, tiles, concrete, grass, metal, plaster, roof, etc.).
-  2. For any texture not found on `freestylized.com`, **generate it with image generation** as a seamless stylized texture (`512×512` or `1024×1024`) and save it under `<project>/assets/materials/<name>/albedo.png` (plus optional `normal.png`, `roughness.png`, `metalness.png`, `ao.png`).
+  2. For any surface or hero prop texture not found on `freestylized.com`, **generate color (`albedo.png`) and normal (`normal.png`) maps with image generation** (`512×512` or `1024×1024`) and save under `<project>/assets/materials/<name>/` (plus optional `roughness.png`, `metalness.png`, `ao.png`).
   3. **NEVER generate textures using math functions** (no canvas pixel/noise/brick/wood loops). Always verify UV direction, scale, and proportions on every mesh.
 
 ## Magical Cinematic Lighting & 2K Skyboxes (`assets/skyboxes/`)

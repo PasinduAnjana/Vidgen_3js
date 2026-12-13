@@ -76,10 +76,10 @@ function resolveStation(st, ctx) {
 const ray = new THREE.Raycaster();
 function avoidObstacles(camPos, lookTarget, place) {
   if (!place) return camPos;
+  // Exclude thin/alpha-cutout foliage cards so grass tufts & leaves never snap the camera
   const obstacles = [
     ...(place.buildings?.children || []),
     ...(place.props?.children || []),
-    ...(place.foliage?.children || []),
   ];
   const dir = new THREE.Vector3().subVectors(camPos, lookTarget);
   const maxDist = dir.length();

@@ -16,10 +16,12 @@ const getFlag = (name) => {
 const voicePath = getFlag('--voice');
 const musicPath = getFlag('--music');
 const musicDb = Number(getFlag('--music-db') ?? -10); // skill default: 8-12 dB under voice
+const workers = Math.max(1, Math.min(6, Number(getFlag('--workers') ?? 1) || 1));
+const resume = args.includes('--resume');
 const makePhoneCopy = !args.includes('--no-phone');
 
 if (!planPath) {
-  console.error('Usage: node tools/render.mjs <plan.json> [out.mp4] [--voice voice.wav] [--music bgm.mp3] [--music-db -10] [--no-phone]');
+  console.error('Usage: node tools/render.mjs <plan.json> [out.mp4] [--voice voice.wav] [--music bgm.mp3] [--music-db -10] [--workers 2] [--resume] [--no-phone]');
   process.exit(1);
 }
 
@@ -30,26 +32,39 @@ const duration = plan.duration || Math.max(...(plan.shots || []).map((s) => s.to
 const totalFrames = Math.ceil(duration * fps);
 const framesDir = path.join(path.dirname(outVideo), `frames_${path.basename(outVideo, path.extname(outVideo))}`);
 
+if (!resume && fs.existsSync(framesDir)) {
+  fs.rmSync(framesDir, { recursive: true, force: true });
+}
 fs.mkdirSync(framesDir, { recursive: true });
-const { page, close } = await launchSceneBrowser(plan, { projectDir });
 
 const t0 = Date.now();
-try {
-  await page.evaluate(() => window.renderFrame(0));
-  for (let i = 0; i < totalFrames; i++) {
-    const frameFile = path.join(framesDir, `frame_${String(i).padStart(5, '0')}.png`);
-    if (fs.existsSync(frameFile)) continue;
-    const t = i / fps;
-    await page.evaluate((time) => window.renderFrame(time), t);
-    await page.screenshot({ path: frameFile, type: 'png' });
-    if ((i + 1) % 30 === 0 || i + 1 === totalFrames) {
-      const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
-      console.log(`Rendered ${i + 1}/${totalFrames} frames (${elapsed}s)`);
+let completed = 0;
+
+async function runWorker(workerIdx) {
+  const { page, close } = await launchSceneBrowser(plan, { projectDir });
+  try {
+    await page.evaluate(() => window.renderFrame(0));
+    for (let i = workerIdx; i < totalFrames; i += workers) {
+      const frameFile = path.join(framesDir, `frame_${String(i).padStart(5, '0')}.png`);
+      if (resume && fs.existsSync(frameFile)) {
+        completed++;
+        continue;
+      }
+      const t = i / fps;
+      await page.evaluate((time) => window.renderFrame(time), t);
+      await page.screenshot({ path: frameFile, type: 'png' });
+      completed++;
+      if (completed % 30 === 0 || completed === totalFrames) {
+        const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+        console.log(`Rendered ${completed}/${totalFrames} frames (${elapsed}s)`);
+      }
     }
+  } finally {
+    await close();
   }
-} finally {
-  await close();
 }
+
+await Promise.all(Array.from({ length: workers }, (_, w) => runWorker(w)));
 
 // Assemble MP4 with ffmpeg-static (+ optional voice, music, and timed SFX from plan.sfx)
 const ffArgs = ['-y', '-framerate', String(fps), '-i', path.join(framesDir, 'frame_%05d.png')];
@@ -112,19 +127,22 @@ if (hasVoice || hasMusic || sfxIndices.length > 0) {
 
   if (mixInputs.length === 1) {
     const outLabel = mixInputs[0];
-    ffArgs.push(
-      '-filter_complex', filters.join(';'),
-      '-map', '0:v', '-map', outLabel,
-      '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p',
-      '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', '-shortest', outVideo,
-    );
-  } else {
-    filters.push(`${mixInputs.join('')}amix=inputs=${mixInputs.length}:duration=first:normalize=0,alimiter=limit=0.95[aout]`);
+    filters.push(`${outLabel}apad[aout]`);
     ffArgs.push(
       '-filter_complex', filters.join(';'),
       '-map', '0:v', '-map', '[aout]',
+      '-t', duration.toFixed(3),
       '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p',
-      '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', '-shortest', outVideo,
+      '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', outVideo,
+    );
+  } else {
+    filters.push(`${mixInputs.join('')}amix=inputs=${mixInputs.length}:duration=longest:normalize=0,alimiter=limit=0.95,apad[aout]`);
+    ffArgs.push(
+      '-filter_complex', filters.join(';'),
+      '-map', '0:v', '-map', '[aout]',
+      '-t', duration.toFixed(3),
+      '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p',
+      '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', outVideo,
     );
   }
 } else {
