@@ -1,6 +1,7 @@
 # Dependencies & outputs
 node_modules/
 output/
+projects/
 .tmp_*/
 .voice_tmp/
 *.mp4

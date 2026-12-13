@@ -14,9 +14,14 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
   '.glb': 'model/gltf-binary',
   '.gltf': 'model/gltf+json',
   '.css': 'text/css',
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
 };
 
 export function findChromeExecutable() {
@@ -36,13 +41,51 @@ export function findChromeExecutable() {
   throw new Error('No Chrome/Edge executable found. Set CHROME_PATH env var.');
 }
 
-export function startStaticServer(rootDir = ROOT_DIR) {
+export function discoverProjectExtensions(projectDir) {
+  const extensions = { places: null, props: null, materials: [] };
+  if (!projectDir || !fs.existsSync(projectDir)) return extensions;
+
+  if (fs.existsSync(path.join(projectDir, 'places.js'))) {
+    extensions.places = '/project/places.js';
+  }
+  if (fs.existsSync(path.join(projectDir, 'props.js'))) {
+    extensions.props = '/project/props.js';
+  }
+
+  const matDir = path.join(projectDir, 'assets', 'materials');
+  if (fs.existsSync(matDir) && fs.statSync(matDir).isDirectory()) {
+    for (const entry of fs.readdirSync(matDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      if (fs.existsSync(path.join(matDir, entry.name, 'albedo.png'))) {
+        extensions.materials.push({
+          name: entry.name,
+          baseUrl: `/project/assets/materials/${encodeURIComponent(entry.name)}`,
+        });
+      }
+    }
+  }
+  return extensions;
+}
+
+export function startStaticServer(rootDir = ROOT_DIR, projectDir = null) {
+  const resolvedRoot = path.resolve(rootDir);
+  const resolvedProject = projectDir ? path.resolve(projectDir) : null;
+
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-      const safePath = path.normalize(urlPath).replace(/^(\.\.[/\\])+/, '');
-      const fullPath = path.join(rootDir, safePath === '/' ? 'scene/index.html' : safePath);
-      if (!fullPath.startsWith(rootDir) || !fs.existsSync(fullPath) || fs.statSync(fullPath).isDirectory()) {
+
+      let baseDir = resolvedRoot;
+      let relPath = urlPath;
+      if (resolvedProject && (urlPath === '/project' || urlPath.startsWith('/project/'))) {
+        baseDir = resolvedProject;
+        relPath = urlPath.slice('/project'.length) || '/';
+      }
+
+      const safePath = path.normalize(relPath).replace(/^(\.\.[/\\])+/, '');
+      const fullPath = path.resolve(baseDir, safePath === '/' ? 'scene/index.html' : safePath.replace(/^[/\\]+/, ''));
+      const inBase = fullPath === baseDir || fullPath.startsWith(baseDir + path.sep);
+      if (!inBase || !fs.existsSync(fullPath) || fs.statSync(fullPath).isDirectory()) {
         res.writeHead(404);
         res.end('Not found');
         return;
@@ -57,8 +100,10 @@ export function startStaticServer(rootDir = ROOT_DIR) {
   });
 }
 
-export async function launchSceneBrowser(plan) {
-  const { server, port } = await startStaticServer(ROOT_DIR);
+export async function launchSceneBrowser(plan, opts = {}) {
+  const projectDir = opts.projectDir ? path.resolve(opts.projectDir) : null;
+  const { server, port } = await startStaticServer(ROOT_DIR, projectDir);
+  const extensions = discoverProjectExtensions(projectDir);
   const executablePath = findChromeExecutable();
   const useSoftware = process.env.SWIFTSHADER === '1';
   const args = [
@@ -79,7 +124,7 @@ export async function launchSceneBrowser(plan) {
   await page.setViewport({ width: 1080, height: 1920, deviceScaleFactor: 1 });
   await page.goto(`http://127.0.0.1:${port}/scene/index.html`, { waitUntil: 'networkidle0' });
   await page.waitForFunction(() => window.__READY__ === true, { timeout: 20000 });
-  await page.evaluate((p) => window.loadPlan(p), plan);
+  await page.evaluate((p, ext) => window.loadPlan(p, ext), plan, extensions);
 
   return {
     browser,

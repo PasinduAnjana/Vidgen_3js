@@ -23,6 +23,7 @@ if (!planPath) {
   process.exit(1);
 }
 
+const projectDir = path.dirname(path.resolve(planPath));
 const plan = JSON.parse(fs.readFileSync(planPath, 'utf8'));
 const fps = plan.fps || 30;
 const duration = plan.duration || Math.max(...(plan.shots || []).map((s) => s.to || 0), 3);
@@ -30,7 +31,7 @@ const totalFrames = Math.ceil(duration * fps);
 const framesDir = path.join(path.dirname(outVideo), `frames_${path.basename(outVideo, path.extname(outVideo))}`);
 
 fs.mkdirSync(framesDir, { recursive: true });
-const { page, close } = await launchSceneBrowser(plan);
+const { page, close } = await launchSceneBrowser(plan, { projectDir });
 
 const t0 = Date.now();
 try {
@@ -54,7 +55,16 @@ try {
 const ffArgs = ['-y', '-framerate', String(fps), '-i', path.join(framesDir, 'frame_%05d.png')];
 const hasVoice = voicePath && fs.existsSync(voicePath);
 const hasMusic = musicPath && fs.existsSync(musicPath);
-const sfxList = (plan.sfx || []).filter((s) => s.file && fs.existsSync(s.file));
+const resolveSfxPath = (file) => {
+  if (!file) return null;
+  const fromProject = path.resolve(projectDir, file);
+  if (fs.existsSync(fromProject)) return fromProject;
+  if (fs.existsSync(file)) return file;
+  return null;
+};
+const sfxList = (plan.sfx || [])
+  .map((s) => ({ ...s, resolvedFile: resolveSfxPath(s.file) }))
+  .filter((s) => s.resolvedFile);
 
 let inputIdx = 1;
 let voiceIdx = -1;
@@ -64,7 +74,7 @@ const sfxIndices = [];
 if (hasVoice) { ffArgs.push('-i', voicePath); voiceIdx = inputIdx++; }
 if (hasMusic) { ffArgs.push('-stream_loop', '-1', '-i', musicPath); musicIdx = inputIdx++; }
 for (const s of sfxList) {
-  ffArgs.push('-i', s.file);
+  ffArgs.push('-i', s.resolvedFile);
   sfxIndices.push({ idx: inputIdx++, atMs: Math.round((s.at || 0) * 1000), volDb: s.volDb ?? -4 });
 }
 

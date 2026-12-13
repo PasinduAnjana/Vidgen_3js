@@ -16,11 +16,24 @@ One-page command & layout sheet (read this instead of the source code on every n
 
 > **Speed:** Uses hardware WebGL by default (~0.44 s/frame at 1080×1920 with MSAA + bloom). Set `SWIFTSHADER=1` only if a machine has no GPU.
 
-## Creating New Scenes (REQUIRED by Default for New Stories)
-> **Do NOT force every video into the 4 starter scenes below.** They are starter examples, not a fixed list. Whenever a story calls for a different setting (e.g., classroom, grocery store, courtroom, subway, alley, rooftop, office, lab), **build a new scene**:
-> 1. Add a new builder `export function build<PlaceName>(scene, matPack)` in `scene/places.js` (returning `{ root, buildings, props, foliage, ground, anchors, getGroundY, updateWind }`) using stylized PBR textures (`freestylized.com/all-textures/` first, or image-generated seamless textures — never procedural math).
-> 2. Import and register it in `PLACE_BUILDERS` in `scene/main.js`.
-> 3. Verify UV direction/scale/proportions and run `node tools/stills.mjs <plan.json>` to confirm zero overlaps or visual artifacts.
+## Creating New Videos & Scenes (Isolated Project Folders — Engine Stays Untouched)
+> **Keep `threejs-toolkit/scene/` and `threejs-toolkit/tools/` untouched when making a new video.** Put each video in its own project folder (e.g. `../projects/<story-name>/` or `projects/<story-name>/`):
+> ```
+> projects/<story-name>/
+> ├── script.txt
+> ├── plan.json / plan.resolved.json
+> ├── voice.wav / words.json / captions.json
+> ├── places.js            # optional: custom story-specific places (export const PLACES = { my_place: buildMyPlace })
+> ├── props.js             # optional: custom hand props (export const PROPS = { my_prop: buildMyProp })
+> ├── assets/
+> │   ├── materials/<name>/albedo.png (+ optional normal.png, roughness.png, metalness.png, ao.png)
+> │   └── sfx/*.wav
+> └── output/
+> ```
+> **How auto-loading works:** `tools/stills.mjs` and `tools/render.mjs` automatically mount the plan's directory at `/project/` and load `places.js`, `props.js`, and `assets/materials/*` from it (you can also set explicit paths in `plan.json` via `"modules": { "places": "/project/...", "props": "/project/..." }`).
+> - Inside `places.js`, import `'three'` and any engine helpers like `import { createFoliageSystem } from '/scene/foliage.js';`.
+> - **Do NOT force every video into the 4 starter scenes below.** Whenever a story calls for a different setting (e.g., classroom, grocery store, courtroom, subway, alley, rooftop, office, lab), build it in `<project>/places.js` returning `{ root, buildings, props, foliage, ground, anchors, getGroundY, updateWind }`, using stylized PBR textures (`freestylized.com/all-textures/` first, or image-generated seamless textures — never procedural math).
+> - Verify UV direction/scale/proportions and run `node tools/stills.mjs <project>/plan.json` to confirm zero overlaps or visual artifacts.
 
 ## Starter Example Places & Anchors (`"place"` in `plan.json` — reuse only if the story truly fits)
 ### `main_street` (default)

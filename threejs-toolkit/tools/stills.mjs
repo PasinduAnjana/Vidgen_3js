@@ -16,8 +16,9 @@ const duration = plan.duration || Math.max(...(plan.shots || []).map((s) => s.to
 const count = Math.min(8, Math.max(4, Math.ceil(duration / 0.75)));
 const times = Array.from({ length: count }, (_, i) => Number(((i / Math.max(1, count - 1)) * (duration - 0.05)).toFixed(2)));
 
+const projectDir = path.dirname(path.resolve(planPath));
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
-const { page, close } = await launchSceneBrowser(plan);
+const { page, close } = await launchSceneBrowser(plan, { projectDir });
 
 try {
   // Warm-up frame

@@ -53,6 +53,22 @@ export async function loadMaterialPack(renderer) {
     }),
   );
 
+  async function loadCustomMaterials(materialSpecs = []) {
+    await Promise.all(
+      materialSpecs.map(async ({ name, baseUrl }) => {
+        if (!name || !baseUrl) return;
+        const [map, normalMap, roughnessMap, metalnessMap, aoMap] = await Promise.all([
+          loadTex(`${baseUrl}/albedo.png`, true),
+          tryLoadTex(`${baseUrl}/normal.png`, false),
+          tryLoadTex(`${baseUrl}/roughness.png`, false),
+          tryLoadTex(`${baseUrl}/metalness.png`, false),
+          tryLoadTex(`${baseUrl}/ao.png`, false),
+        ]);
+        sets.set(name, { map, normalMap, roughnessMap, metalnessMap, aoMap });
+      }),
+    );
+  }
+
   function getMaterial(name, opts = {}) {
     const set = sets.get(name);
     if (!set) throw new Error(`Unknown material "${name}"`);
@@ -66,16 +82,15 @@ export async function loadMaterialPack(renderer) {
     };
     return new THREE.MeshStandardMaterial({
       map: cloneTex(set.map),
-      normalMap: cloneTex(set.normalMap),
-      normalScale: new THREE.Vector2(opts.normalScale ?? 1.0, opts.normalScale ?? 1.0),
-      roughnessMap: cloneTex(set.roughnessMap),
-      metalnessMap: cloneTex(set.metalnessMap),
+      ...(set.normalMap ? { normalMap: cloneTex(set.normalMap), normalScale: new THREE.Vector2(opts.normalScale ?? 1.0, opts.normalScale ?? 1.0) } : {}),
+      ...(set.roughnessMap ? { roughnessMap: cloneTex(set.roughnessMap) } : {}),
+      ...(set.metalnessMap ? { metalnessMap: cloneTex(set.metalnessMap) } : {}),
       ...(set.aoMap ? { aoMap: cloneTex(set.aoMap), aoMapIntensity: opts.aoMapIntensity ?? 0.65 } : {}),
-      roughness: opts.roughness ?? 1.0, // multiplied by roughnessMap
-      metalness: opts.metalness ?? 1.0, // multiplied by metalnessMap
+      roughness: opts.roughness ?? (set.roughnessMap ? 1.0 : 0.8),
+      metalness: opts.metalness ?? (set.metalnessMap ? 1.0 : 0.0),
       color: opts.color ? new THREE.Color(opts.color) : new THREE.Color('#ffffff'),
     });
   }
 
-  return { sets, getMaterial };
+  return { sets, getMaterial, loadCustomMaterials };
 }

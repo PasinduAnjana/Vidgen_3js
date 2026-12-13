@@ -97,6 +97,16 @@ const BUILDERS = {
   box: buildBoxProp,
 };
 
+export function registerPropBuilder(name, builderFn) {
+  if (typeof builderFn === 'function') BUILDERS[name] = builderFn;
+}
+
+export function registerPropBuilders(map = {}) {
+  for (const [name, fn] of Object.entries(map)) {
+    registerPropBuilder(name, fn);
+  }
+}
+
 export function attachHandProp(rig, propName) {
   if (!rig._props) rig._props = new Map();
   for (const [k, mesh] of rig._props.entries()) {

@@ -13,7 +13,7 @@ import { updateCamera } from './camera.js';
 import { createVanishBurst, drawOverlay } from './effects.js';
 import { loadMaterialPack, MATERIAL_NAMES } from './materials.js';
 import { createFoliageSystem } from './foliage.js';
-import { attachHandProp } from './props.js';
+import { attachHandProp, registerPropBuilders } from './props.js';
 
 const webglCanvas = document.getElementById('webgl');
 const overlayCanvas = document.getElementById('overlay');
@@ -134,8 +134,37 @@ function getBeatState(beats, t, anchorMap) {
   return { pos, yaw, anim, pose, face, talking, lookAt, visible, prop };
 }
 
-window.loadPlan = (newPlan) => {
+async function loadProjectExtensions(newPlan, extensions = {}) {
+  if (Array.isArray(extensions.materials) && extensions.materials.length > 0) {
+    await matPack.loadCustomMaterials(extensions.materials);
+  }
+
+  const placesUrl = newPlan?.modules?.places || extensions.places;
+  if (placesUrl) {
+    const mod = await import(placesUrl);
+    const customPlaces = mod.PLACES || mod.default || {};
+    for (const [name, builder] of Object.entries(customPlaces)) {
+      if (typeof builder !== 'function') continue;
+      PLACE_BUILDERS[name] = builder;
+      if (placeCache.has(name)) {
+        const old = placeCache.get(name);
+        if (old?.root) scene.remove(old.root);
+        placeCache.delete(name);
+        if (activePlaceName === name) activePlaceName = '';
+      }
+    }
+  }
+
+  const propsUrl = newPlan?.modules?.props || extensions.props;
+  if (propsUrl) {
+    const mod = await import(propsUrl);
+    registerPropBuilders(mod.PROPS || mod.default || {});
+  }
+}
+
+window.loadPlan = async (newPlan, extensions = {}) => {
   plan = newPlan;
+  await loadProjectExtensions(plan, extensions);
   switchPlace(plan.place || 'main_street');
   const moodKey = `${plan.mood || 'day'}|${plan.skybox ?? ''}`;
   lighting.applyPreset(plan.mood || 'day', plan.skybox);
