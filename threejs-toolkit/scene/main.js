@@ -34,17 +34,17 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1080 / 1920, 0.2, 300);
 
-// Cinematic post-processing: MSAA render target -> selective bloom -> split-tone grade -> ACES OutputPass (NO DoF/blur)
+// Cinematic post-processing: MSAA render target -> selective bloom -> ACES OutputPass -> post-ACES split-tone grade
 const rt = new THREE.WebGLRenderTarget(1080, 1920, { samples: 4, type: THREE.HalfFloatType });
 const composer = new EffectComposer(renderer, rt);
 const renderPass = new RenderPass(scene, camera);
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(1080, 1920), 0.18, 0.28, 0.94);
-const gradePass = new ShaderPass(CinematicGradeShader);
 const outputPass = new OutputPass();
+const gradePass = new ShaderPass(CinematicGradeShader);
 composer.addPass(renderPass);
 composer.addPass(bloomPass);
-composer.addPass(gradePass);
 composer.addPass(outputPass);
+composer.addPass(gradePass);
 
 const faceBank = buildFaceBank(renderer);
 const lighting = await createLightingController(scene, renderer, { bloomPass, gradePass });
@@ -87,6 +87,12 @@ function applyPlanCast(p) {
   }
 }
 
+function lerpAngle(a, b, u) {
+  let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * u;
+}
+
 function getBeatState(beats, t, anchorMap) {
   let pos = [0, 0.28, -9.2];
   let yaw = 0;
@@ -97,9 +103,21 @@ function getBeatState(beats, t, anchorMap) {
   let lookAt = null;
   let visible = true;
   let prop = 'none';
+  let speed = 8.0;
+
+  let prevSnap = null;
+  let lastBeatAt = -10;
+  const BLEND_DUR = 0.20;
 
   for (const b of beats || []) {
-    if (t < (b.at ?? 0)) continue;
+    const bAt = b.at ?? 0;
+    if (t < bAt) continue;
+
+    if (bAt > lastBeatAt) {
+      prevSnap = { yaw, anim, pose, speed };
+      lastBeatAt = bAt;
+    }
+
     if (b.anchor && anchorMap[b.anchor]) {
       pos = [...anchorMap[b.anchor].pos];
       yaw = anchorMap[b.anchor].yaw;
@@ -114,11 +132,14 @@ function getBeatState(beats, t, anchorMap) {
     if (b.visible !== undefined) visible = b.visible;
     if (b.prop !== undefined) prop = b.prop;
 
-    // Walk segment interpolation
+    // Walk segment interpolation with gentle ease and speed matched to actual travel distance
     if (b.walkTo && b.from !== undefined && b.to !== undefined && t >= b.from && t <= b.to) {
-      const u = (t - b.from) / Math.max(0.001, b.to - b.from);
+      const dur = Math.max(0.001, b.to - b.from);
+      const rawU = (t - b.from) / dur;
+      const u = rawU < 0.12 ? (rawU * rawU) / 0.24 + rawU * 0.5 : (rawU > 0.88 ? 1 - ((1 - rawU) * (1 - rawU)) / 0.24 - (1 - rawU) * 0.5 : rawU);
       const start = b.walkFrom || pos;
       const end = anchorMap[b.walkTo]?.pos || b.walkTo;
+      const dist = Math.hypot(end[0] - start[0], end[2] - start[2]);
       pos = [
         THREE.MathUtils.lerp(start[0], end[0], u),
         place.getGroundY(
@@ -129,9 +150,22 @@ function getBeatState(beats, t, anchorMap) {
       ];
       yaw = Math.atan2(end[0] - start[0], end[2] - start[2]);
       anim = 'walk';
+      speed = Math.max(2.5, Math.min(18.0, (dist / dur) * 1.15));
     }
   }
-  return { pos, yaw, anim, pose, face, talking, lookAt, visible, prop };
+
+  let blend = 1;
+  let prevState = null;
+  if (prevSnap && lastBeatAt > 0 && t - lastBeatAt < BLEND_DUR) {
+    blend = Math.max(0, Math.min(1, (t - lastBeatAt) / BLEND_DUR));
+    const smoothK = blend * blend * (3 - 2 * blend);
+    yaw = lerpAngle(prevSnap.yaw, yaw, smoothK);
+    if (prevSnap.anim !== anim || prevSnap.pose !== pose) {
+      prevState = { anim: prevSnap.anim, pose: prevSnap.pose, speed: prevSnap.speed };
+    }
+  }
+
+  return { pos, yaw, anim, pose, face, talking, lookAt, visible, prop, speed, prevState, blend };
 }
 
 async function loadProjectExtensions(newPlan, extensions = {}) {
@@ -182,15 +216,28 @@ window.renderFrame = (t) => {
   if (wantPlace !== activePlaceName) switchPlace(wantPlace);
   const wantMood = activeShot?.mood || plan.mood || 'day';
   const wantSky = activeShot?.skybox !== undefined ? activeShot.skybox : plan.skybox;
-  const moodKey = `${wantMood}|${wantSky ?? ''}`;
+  const wantMotes = activeShot?.motes !== undefined ? activeShot.motes : plan.motes;
+  const moodKey = `${wantMood}|${wantSky ?? ''}|${wantMotes ?? ''}`;
   if (moodKey !== activeMoodKey) {
-    lighting.applyPreset(wantMood, wantSky);
+    lighting.applyPreset(wantMood, wantSky, { motes: wantMotes });
     activeMoodKey = moodKey;
   }
 
-  // Determine if narration/speech is currently active (closes mouths during pauses!)
+  // Determine exact active spoken word (for word-synced lip-sync & closing mouths during pauses)
+  let activeWord = null;
+  if (Array.isArray(plan.words) && plan.words.length > 0) {
+    activeWord = plan.words.find((w) => t >= w.s - 0.02 && t <= w.e + 0.03) || null;
+  } else if (Array.isArray(plan.captions) && plan.captions.length > 0) {
+    const cap = plan.captions.find((c) => t >= c.from && t <= c.to);
+    if (cap && Array.isArray(cap.words)) {
+      activeWord = cap.words.find((w) => t >= w.s - 0.02 && t <= w.e + 0.03) || null;
+    }
+  }
+  const hasWords = Array.isArray(plan.words) && plan.words.length > 0;
   const hasCaptions = Array.isArray(plan.captions) && plan.captions.length > 0;
-  const isSpeakingNow = !hasCaptions || plan.captions.some((c) => t >= c.from && t <= c.to);
+  const isSpeakingNow = hasWords
+    ? Boolean(activeWord)
+    : (hasCaptions ? plan.captions.some((c) => t >= c.from && t <= c.to) : true);
 
   let idx = 0;
   for (const [id, rig] of cast.entries()) {
@@ -212,9 +259,13 @@ window.renderFrame = (t) => {
     poseCharacter(rig, t, {
       anim: st.anim,
       pose: st.pose,
+      speed: st.speed,
       face: st.face,
       talking: st.talking,
       isSpeakingNow,
+      activeWord,
+      prevState: st.prevState,
+      blend: st.blend,
       lookAt: lookVec,
       phase: idx * 1.37,
     });
@@ -453,4 +504,5 @@ window.renderTieredTreePreview = () => {
   return true;
 };
 
+await document.fonts.ready;
 window.__READY__ = true;

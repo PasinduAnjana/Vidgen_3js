@@ -7,13 +7,14 @@ const FACE_NAMES = [
   'nervous', 'sleepy', 'evil', 'confused', 'embarrassed', 'love', 'dead',
 ];
 
-function drawFaceCanvas(expr, female = false) {
+function drawFaceCanvas(expr, female = false, mouthOverride = null) {
   const size = 512;
   const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
+  c.width = 1024;
+  c.height = 1024;
   const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, size, size);
+  ctx.clearRect(0, 0, 1024, 1024);
+  ctx.scale(2, 2);
 
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -169,20 +170,21 @@ function drawFaceCanvas(expr, female = false) {
   }
 
   // --- MOUTH ---
+  const mouthExpr = mouthOverride || expr;
   ctx.strokeStyle = ink;
   ctx.fillStyle = ink;
   ctx.lineWidth = 14;
-  if (expr === 'neutral' || expr === 'blink' || expr === 'side_eye' || expr === 'suspicious' || expr === 'bored') {
+  if (mouthExpr === 'neutral' || mouthExpr === 'blink' || mouthExpr === 'side_eye' || mouthExpr === 'suspicious' || mouthExpr === 'bored') {
     ctx.beginPath();
     ctx.moveTo(size * 0.41, my);
-    ctx.quadraticCurveTo(size * 0.50, my + (expr === 'bored' ? -2 : 8), size * 0.59, my);
+    ctx.quadraticCurveTo(size * 0.50, my + (mouthExpr === 'bored' ? -2 : 8), size * 0.59, my);
     ctx.stroke();
-  } else if (expr === 'smile' || expr === 'happy' || expr === 'love') {
+  } else if (mouthExpr === 'smile' || mouthExpr === 'happy' || mouthExpr === 'love') {
     ctx.beginPath();
     ctx.moveTo(size * 0.38, my - 4);
     ctx.quadraticCurveTo(size * 0.50, my + 44, size * 0.62, my - 4);
     ctx.stroke();
-  } else if (expr === 'grin' || expr === 'laugh' || expr === 'evil') {
+  } else if (mouthExpr === 'grin' || mouthExpr === 'laugh' || mouthExpr === 'evil') {
     ctx.fillStyle = white;
     ctx.beginPath();
     ctx.moveTo(size * 0.36, my - 8);
@@ -190,42 +192,62 @@ function drawFaceCanvas(expr, female = false) {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-  } else if (expr === 'smug') {
+  } else if (mouthExpr === 'smug') {
     ctx.beginPath();
     ctx.moveTo(size * 0.40, my + 6);
     ctx.quadraticCurveTo(size * 0.54, my + 12, size * 0.64, my - 16);
     ctx.stroke();
-  } else if (expr === 'talk_a') {
-    ctx.fillStyle = '#3a141c';
+  } else if (mouthExpr === 'talk_a') {
+    ctx.save();
     ctx.beginPath();
     ctx.ellipse(size * 0.50, my + 10, 32, 24, 0, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-  } else if (expr === 'talk_b') {
+    ctx.fillStyle = '#3a141c';
+    ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = '#e06c75';
+    ctx.beginPath();
+    ctx.ellipse(size * 0.50, my + 26, 24, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = white;
+    ctx.fillRect(size * 0.42, my - 14, size * 0.16, 11);
+    ctx.restore();
+    ctx.beginPath();
+    ctx.ellipse(size * 0.50, my + 10, 32, 24, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (mouthExpr === 'talk_b') {
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(size * 0.50, my + 8, 40, 14, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#3a141c';
+    ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = white;
+    ctx.fillRect(size * 0.40, my - 8, size * 0.20, 9);
+    ctx.restore();
+    ctx.beginPath();
+    ctx.ellipse(size * 0.50, my + 8, 40, 14, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (mouthExpr === 'talk_c') {
     ctx.fillStyle = '#3a141c';
     ctx.beginPath();
-    ctx.ellipse(size * 0.50, my + 8, 42, 14, 0, 0, Math.PI * 2);
+    ctx.arc(size * 0.50, my + 10, 19, 0, Math.PI * 2);
     ctx.fill(); ctx.stroke();
-  } else if (expr === 'talk_c') {
-    ctx.fillStyle = '#3a141c';
-    ctx.beginPath();
-    ctx.arc(size * 0.50, my + 10, 20, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-  } else if (expr === 'shocked' || expr === 'scared' || expr === 'surprised') {
+  } else if (mouthExpr === 'shocked' || mouthExpr === 'scared' || mouthExpr === 'surprised') {
     ctx.fillStyle = '#2d1118';
     ctx.beginPath();
     ctx.ellipse(size * 0.50, my + 18, 34, 48, 0, 0, Math.PI * 2);
     ctx.fill(); ctx.stroke();
-  } else if (expr === 'angry' || expr === 'furious') {
+  } else if (mouthExpr === 'angry' || mouthExpr === 'furious') {
     ctx.fillStyle = white;
     ctx.beginPath();
-    ctx.roundRect(size * 0.38, my - 6, size * 0.24, expr === 'furious' ? 38 : 26, 10);
+    ctx.roundRect(size * 0.38, my - 6, size * 0.24, mouthExpr === 'furious' ? 38 : 26, 10);
     ctx.fill(); ctx.stroke();
-  } else if (expr === 'sad' || expr === 'cry' || expr === 'worried' || expr === 'nervous') {
+  } else if (mouthExpr === 'sad' || mouthExpr === 'cry' || mouthExpr === 'worried' || mouthExpr === 'nervous') {
     ctx.beginPath();
     ctx.moveTo(size * 0.39, my + 20);
     ctx.quadraticCurveTo(size * 0.50, my - 18, size * 0.61, my + 20);
     ctx.stroke();
-  } else if (expr === 'confused' || expr === 'embarrassed' || expr === 'determined') {
+  } else if (mouthExpr === 'confused' || mouthExpr === 'embarrassed' || mouthExpr === 'determined') {
     ctx.beginPath();
     ctx.moveTo(size * 0.40, my + 6);
     ctx.quadraticCurveTo(size * 0.45, my - 8, size * 0.50, my + 4);
@@ -244,15 +266,36 @@ function drawFaceCanvas(expr, female = false) {
 export function buildFaceBank(renderer) {
   const bank = { male: new Map(), female: new Map() };
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+  function makeTex(expr, female, mouthOverride = null) {
+    const canvas = drawFaceCanvas(expr, female, mouthOverride);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = maxAniso;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
   for (const name of FACE_NAMES) {
     for (const gender of ['male', 'female']) {
-      const canvas = drawFaceCanvas(name, gender === 'female');
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = maxAniso;
-      tex.needsUpdate = true;
-      bank[gender].set(name, tex);
+      bank[gender].set(name, makeTex(name, gender === 'female', null));
     }
   }
+
+  // Expression-preserving lip-sync lookup: keeps eyes & brows from `expr`, overrides only mouth when talking
+  bank.get = (gender, expr, mouthOverride = null) => {
+    const g = gender === 'female' ? 'female' : 'male';
+    const map = bank[g];
+    const baseExpr = map.has(expr) ? expr : 'neutral';
+    if (!mouthOverride || mouthOverride === baseExpr) {
+      return map.get(baseExpr);
+    }
+    const key = `${baseExpr}__${mouthOverride}`;
+    if (!map.has(key)) {
+      map.set(key, makeTex(baseExpr, g === 'female', mouthOverride));
+    }
+    return map.get(key);
+  };
+
   return bank;
 }

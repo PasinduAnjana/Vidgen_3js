@@ -212,8 +212,9 @@ export const CinematicGradeShader = {
       vec4 tex = texture2D(tDiffuse, vUv);
       vec3 col = tex.rgb;
       float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      // Subtle split-toning: cool cinematic shadows + warm magical highlights
-      col += uShadowTint * (1.0 - smoothstep(0.0, 0.55, luma));
+      // Subtle split-toning in post-ACES sRGB space (preserves deep blacks, no pre-ACES HDR clipping)
+      float shadowMask = (1.0 - smoothstep(0.0, 0.55, luma)) * smoothstep(0.0, 0.06, luma);
+      col += uShadowTint * shadowMask;
       col += uHighlightTint * smoothstep(0.45, 1.0, luma);
       // Soft filmic vignette
       vec2 d = (vUv - 0.5) * vec2(1.0, 1.25);
@@ -292,7 +293,7 @@ export async function createLightingController(scene, renderer, postPasses = {})
 
   let currentMood = null;
 
-  function applyPreset(mood = 'day', skyboxOverride = undefined) {
+  function applyPreset(mood = 'day', skyboxOverride = undefined, opts = {}) {
     const p = PRESETS[mood] || PRESETS.day;
     currentMood = mood;
     while (group.children.length > 0) group.remove(group.children[0]);
@@ -337,20 +338,13 @@ export async function createLightingController(scene, renderer, postPasses = {})
     rim.castShadow = false;
     group.add(rim);
 
-    // Practical warm glow pools along the main street storefront & lamps
-    const practicalBoost = (mood === 'night' || mood === 'blue_hour') ? 2.4 : (mood === 'golden_hour' ? 1.4 : 0.6);
-    for (const [lx, ly, lz] of [[-10, 9.8, -7.3], [10, 9.8, -7.3], [0, 5.2, -12.0]]) {
-      const pl = new THREE.PointLight('#ffbf69', practicalBoost * 1.4, 24, 1.4);
-      pl.position.set(lx, ly, lz);
-      pl.castShadow = false;
-      group.add(pl);
-    }
-
     cameraFill.intensity = p.cameraFill;
     cameraFill.color.set(p.cameraFillColor || '#ffe6c7');
 
+    const defaultMotes = mood === 'golden_hour' || mood === 'blue_hour' || mood === 'night' || mood === 'danger';
+    motes.visible = opts.motes !== undefined ? Boolean(opts.motes) : defaultMotes;
     moteMat.color.set(p.moteColor || '#ffd875');
-    moteMat.opacity = p.moteOpacity ?? 0.7;
+    moteMat.opacity = (p.moteOpacity ?? 0.7) * 0.75;
 
     if (postPasses.bloomPass) {
       postPasses.bloomPass.strength = p.bloomStrength ?? 0.38;
@@ -369,18 +363,22 @@ export async function createLightingController(scene, renderer, postPasses = {})
       camera.getWorldDirection(fwd);
       cameraFill.position.copy(camera.position).addScaledVector(fwd, 5.0);
     }
-    // Animate floating magic motes deterministically from t
-    const attr = moteGeo.getAttribute('position');
-    for (let i = 0; i < MOTE_COUNT; i++) {
-      const b = moteBase[i];
-      attr.setXYZ(
-        i,
-        b.bx + Math.sin(t * b.speed + b.phase) * 0.9,
-        b.by + Math.cos(t * b.speed * 0.7 + b.phase) * 0.55,
-        b.bz + Math.sin(t * b.speed * 0.5 + b.phase * 1.3) * 0.7,
-      );
+    // Animate floating magic motes deterministically from t (centered loosely near camera XZ)
+    if (motes.visible) {
+      const cx = Math.round(camera.position.x / 20) * 20;
+      const cz = Math.round(camera.position.z / 20) * 20;
+      const attr = moteGeo.getAttribute('position');
+      for (let i = 0; i < MOTE_COUNT; i++) {
+        const b = moteBase[i];
+        attr.setXYZ(
+          i,
+          cx + b.bx + Math.sin(t * b.speed + b.phase) * 0.9,
+          b.by + Math.cos(t * b.speed * 0.7 + b.phase) * 0.55,
+          cz + b.bz + Math.sin(t * b.speed * 0.5 + b.phase * 1.3) * 0.7,
+        );
+      }
+      attr.needsUpdate = true;
     }
-    attr.needsUpdate = true;
 
     if (currentMood === 'danger') {
       const sun = group.children.find((o) => o.isDirectionalLight && o.castShadow);

@@ -41,11 +41,12 @@ function blendLookDir(d1, d2, u) {
 function resolveStation(st, ctx) {
   const spec = SIZE_SPECS[st.size || 'player'] || SIZE_SPECS.player;
   const fov = st.fov ?? spec.fov;
+  const subjectId = st.subject || st.target;
   let lookTarget;
   if (st.lookAt) {
     lookTarget = new THREE.Vector3(...st.lookAt);
-  } else if (st.subject && ctx.cast.has(st.subject)) {
-    const rig = ctx.cast.get(st.subject);
+  } else if (subjectId && ctx.cast.has(subjectId)) {
+    const rig = ctx.cast.get(subjectId);
     lookTarget = rig.getHeadWorldPos(new THREE.Vector3());
     if (st.size === 'full' || st.size === 'wide' || st.size === 'player') {
       lookTarget.y -= 1.0;
@@ -58,23 +59,28 @@ function resolveStation(st, ctx) {
   if (st.pos) {
     camPos = new THREE.Vector3(...st.pos);
   } else {
-    const yawDeg = st.angleDeg ?? 20;
+    const yawDeg = st.angleDeg ?? st.angle ?? 20;
     const rad = THREE.MathUtils.degToRad(yawDeg);
     const dist = st.dist ?? spec.dist;
-    const h = Math.max(2.2, st.height ?? spec.height);
+    const minH = st.minHeight ?? 0.8;
+    const h = Math.max(minH, st.height ?? spec.height);
     camPos = new THREE.Vector3(
       lookTarget.x + Math.sin(rad) * dist,
       h,
       lookTarget.z + Math.cos(rad) * dist,
     );
   }
-  return { pos: camPos, lookAt: lookTarget, fov };
+  return { pos: camPos, lookAt: lookTarget, fov, at: st.at, minHeight: st.minHeight ?? 0.8 };
 }
 
 const ray = new THREE.Raycaster();
 function avoidObstacles(camPos, lookTarget, place) {
   if (!place) return camPos;
-  const obstacles = [...place.buildings.children, ...place.props.children];
+  const obstacles = [
+    ...(place.buildings?.children || []),
+    ...(place.props?.children || []),
+    ...(place.foliage?.children || []),
+  ];
   const dir = new THREE.Vector3().subVectors(camPos, lookTarget);
   const maxDist = dir.length();
   if (maxDist < 0.01) return camPos;
@@ -83,7 +89,7 @@ function avoidObstacles(camPos, lookTarget, place) {
   ray.far = maxDist;
   const hits = ray.intersectObjects(obstacles, true);
   if (hits.length > 0 && hits[0].distance < maxDist - 0.5) {
-    const safeDist = Math.max(2.5, hits[0].distance - 1.2);
+    const safeDist = Math.max(2.2, hits[0].distance - 1.1);
     return lookTarget.clone().addScaledVector(dir, safeDist);
   }
   return camPos;
@@ -96,35 +102,50 @@ export function updateCamera(camera, t, plan, ctx) {
 
   const stations = active.stations || [active];
   let pos, lookAt, fov;
+  let minHeight = 0.8;
 
   if (stations.length === 1) {
     const r = resolveStation(stations[0], ctx);
-    pos = r.pos; lookAt = r.lookAt; fov = r.fov;
+    pos = r.pos; lookAt = r.lookAt; fov = r.fov; minHeight = r.minHeight;
   } else {
     const dur = Math.max(0.001, active.to - active.from);
-    const rawU = (t - active.from) / dur;
-    const u = smoothstep(rawU);
-    const resolved = stations.map((s) => resolveStation(s, ctx));
+    const resolved = stations.map((s, idx) => {
+      const r = resolveStation(s, ctx);
+      if (typeof r.at !== 'number') {
+        r.at = active.from + (idx / (stations.length - 1)) * dur;
+      }
+      return r;
+    });
+    minHeight = Math.min(...resolved.map((r) => r.minHeight));
+
+    // Find active time segment honoring stations[i].at timestamps
+    let seg = 0;
+    for (let i = 0; i < resolved.length - 1; i++) {
+      if (t >= resolved[i].at) seg = i;
+    }
+    const segStart = resolved[seg].at;
+    const segEnd = resolved[seg + 1].at;
+    const localU = smoothstep((t - segStart) / Math.max(0.001, segEnd - segStart));
+    const globalU = (seg + localU) / (resolved.length - 1);
 
     if (resolved.length === 2) {
-      pos = new THREE.Vector3().lerpVectors(resolved[0].pos, resolved[1].pos, u);
+      pos = new THREE.Vector3().lerpVectors(resolved[0].pos, resolved[1].pos, localU);
       const d1 = new THREE.Vector3().subVectors(resolved[0].lookAt, resolved[0].pos);
       const d2 = new THREE.Vector3().subVectors(resolved[1].lookAt, resolved[1].pos);
-      const dir = blendLookDir(d1, d2, u);
+      const dir = blendLookDir(d1, d2, localU);
       lookAt = pos.clone().addScaledVector(dir, 10);
-      fov = THREE.MathUtils.lerp(resolved[0].fov, resolved[1].fov, u);
+      fov = THREE.MathUtils.lerp(resolved[0].fov, resolved[1].fov, localU);
     } else {
-      const curve = new THREE.CatmullRomCurve3(resolved.map((r) => r.pos));
-      pos = curve.getPoint(u);
-      const seg = Math.min(resolved.length - 2, Math.floor(u * (resolved.length - 1)));
-      const localU = u * (resolved.length - 1) - seg;
-      lookAt = new THREE.Vector3().lerpVectors(resolved[seg].lookAt, resolved[seg + 1].lookAt, localU);
+      const posCurve = new THREE.CatmullRomCurve3(resolved.map((r) => r.pos));
+      const lookCurve = new THREE.CatmullRomCurve3(resolved.map((r) => r.lookAt));
+      pos = posCurve.getPoint(Math.max(0, Math.min(1, globalU)));
+      lookAt = lookCurve.getPoint(Math.max(0, Math.min(1, globalU)));
       fov = THREE.MathUtils.lerp(resolved[seg].fov, resolved[seg + 1].fov, localU);
     }
   }
 
   pos = avoidObstacles(pos, lookAt, ctx.place);
-  pos.y = Math.max(2.2, pos.y);
+  pos.y = Math.max(minHeight, pos.y);
 
   // Optional impact shake (trauma^2)
   if (active.shake && t >= active.shake.at && t < active.shake.at + (active.shake.dur || 0.45)) {

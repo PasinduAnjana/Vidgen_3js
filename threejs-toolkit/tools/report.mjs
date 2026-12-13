@@ -92,8 +92,9 @@ if (loud) {
 // 4. Optional composition report every 0.5s from plan.resolved.json
 if (planPath && fs.existsSync(planPath)) {
   const plan = JSON.parse(fs.readFileSync(planPath, 'utf8'));
+  const projectDir = path.dirname(path.resolve(planPath));
   const dur = plan.duration || 5;
-  const { page, close } = await launchSceneBrowser(plan);
+  const { page, close } = await launchSceneBrowser(plan, { projectDir });
   try {
     let multiPerson = 0, closeUps = 0, total = 0;
     for (let t = 0; t < dur; t += 0.5) {

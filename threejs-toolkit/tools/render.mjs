@@ -81,14 +81,28 @@ for (const s of sfxList) {
 if (hasVoice || hasMusic || sfxIndices.length > 0) {
   const filters = [];
   const mixInputs = [];
-  if (hasVoice) {
-    filters.push(`[${voiceIdx}:a]loudnorm=I=-15:TP=-1.5:LRA=11[vnorm]`);
+  if (hasVoice && hasMusic) {
+    // Normalize voice and split so BGM smoothly ducks under narration + fades out at the end
+    filters.push(`[${voiceIdx}:a]loudnorm=I=-15:TP=-1.5:LRA=11,asplit=2[vnorm][vside]`);
     mixInputs.push('[vnorm]');
-  }
-  if (hasMusic) {
     const gain = Math.pow(10, musicDb / 20).toFixed(4);
-    filters.push(`[${musicIdx}:a]volume=${gain}[bgm]`);
+    const fadeStart = Math.max(0, duration - 1.0).toFixed(2);
+    filters.push(
+      `[${musicIdx}:a]volume=${gain},afade=t=out:st=${fadeStart}:d=1.0[bgmraw]`,
+      `[bgmraw][vside]sidechaincompress=threshold=0.04:ratio=4:attack=35:release=320[bgm]`
+    );
     mixInputs.push('[bgm]');
+  } else {
+    if (hasVoice) {
+      filters.push(`[${voiceIdx}:a]loudnorm=I=-15:TP=-1.5:LRA=11[vnorm]`);
+      mixInputs.push('[vnorm]');
+    }
+    if (hasMusic) {
+      const gain = Math.pow(10, musicDb / 20).toFixed(4);
+      const fadeStart = Math.max(0, duration - 1.0).toFixed(2);
+      filters.push(`[${musicIdx}:a]volume=${gain},afade=t=out:st=${fadeStart}:d=1.0[bgm]`);
+      mixInputs.push('[bgm]');
+    }
   }
   sfxIndices.forEach((s, n) => {
     const gain = Math.pow(10, s.volDb / 20).toFixed(4);

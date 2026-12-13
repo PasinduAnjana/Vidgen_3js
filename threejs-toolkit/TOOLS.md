@@ -56,12 +56,16 @@ One-page command & layout sheet (read this instead of the source code on every n
 ## Stylized PBR Material Pack (`assets/materials/<name>/`, from `freestylized.com`)
 Each set has seamless `albedo.png`, OpenGL `normal.png`, `roughness.png`, `metalness.png`, and optional `ao.png`, loaded via `matPack.getMaterial(name, { repeat: [x, y], color, normalScale })`:
 - `brick_warm` (`bricks_wall_03`), `brick_cream` (`white_bricks_wall_01`), `plaster_painted` (`plaster_wall_01`, tintable), `wood_planks` (`wooden_planks_22`), `wood_dark` (`wood_02`), `asphalt_road` (`asphalt_01`), `sidewalk_paver` (`concrete_tiles_01`), `cobblestone` (`ground_tiles_21`), `diner_tile` (`floor_tiles_01`), `grass_stylized` (`grass_07`), `metal_painted` (`metal_01`, tintable), `roof_shingles` (`roof_tiles_02`).
-- **Adding new materials:** Use high-detail stylized cartoony PBR textures (`512×512` is fine). Check `https://freestylized.com/all-textures/` first; only generate a texture if it is not found there, and use **image generation** for seamless textures (never procedural math textures). Always verify UV direction, scale, and proportions on every mesh.
+- **Asset & geometry standard (high quality, NOT high poly):** Build clean low-to-mid poly meshes with strong readable silhouettes, beveled corners (`RoundedBoxGeometry`), layered trims/frames, and grounded contact shadows — never bloated high-poly geometry and never bare untextured boxes.
+- **Adding new materials (NO math/procedural textures):**
+  1. Check **`https://freestylized.com/all-textures/`** first for common stylized PBR materials (brick, wood, stone, tiles, concrete, grass, metal, plaster, roof, etc.).
+  2. For any texture not found on `freestylized.com`, **generate it with image generation** as a seamless stylized texture (`512×512` or `1024×1024`) and save it under `<project>/assets/materials/<name>/albedo.png` (plus optional `normal.png`, `roughness.png`, `metalness.png`, `ao.png`).
+  3. **NEVER generate textures using math functions** (no canvas pixel/noise/brick/wood loops). Always verify UV direction, scale, and proportions on every mesh.
 
 ## Magical Cinematic Lighting & 2K Skyboxes (`assets/skyboxes/`)
 - Presets: `day` (`sky_09`), `golden_hour` (`sky_clouds_06`), `blue_hour` (`sky_clouds_12`), `night` (`sky_87`), `cold_room`, `warm_interior`, `danger`.
 - Override skybox in `plan.json` with `"skybox": "sky_09" | "sky_clouds_06" | "sky_clouds_12" | "sky_87" | "none"`.
-- Post-processing: 4× MSAA `EffectComposer` → tight selective `UnrealBloomPass` (threshold `0.92–0.96`, strength `0.14–0.24`, radius `0.28`) → `CinematicGradeShader` (cool shadows / warm highlights + soft vignette) → ACES `OutputPass`. Includes rim lighting, warm practical lamps, and deterministic floating magic motes.
+- Post-processing: 4× MSAA `EffectComposer` → tight selective `UnrealBloomPass` (threshold `0.92–0.96`, strength `0.14–0.24`, radius `0.28`) → ACES `OutputPass` → post-ACES `CinematicGradeShader` (cool shadows / warm highlights + soft vignette, no HDR clipping). Includes rim lighting and optional mood-aware floating motes (`"motes": true | false`).
 
 ## Stylized Ghibli Foliage (`scene/foliage.js`)
 - Custom Ghibli `ShaderMaterial` (blended radial sphere normals, Half-Lambert 3-stop chromatic ramp, fake SSS + rim glow, `receiveShadow = false` + `customDepthMaterial` dappled shadows, deterministic wind sway via `place.updateWind(t)`):

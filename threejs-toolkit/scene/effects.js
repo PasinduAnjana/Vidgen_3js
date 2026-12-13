@@ -2,29 +2,37 @@ import * as THREE from 'three';
 
 export function createVanishBurst(scene) {
   const group = new THREE.Group();
-  const cubes = [];
   const geo = new THREE.BoxGeometry(0.45, 0.45, 0.45);
-  for (let i = 0; i < 30; i++) {
-    const mat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#ffffff' : '#7ae7ff' });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.visible = false;
-    const angle = (i / 30) * Math.PI * 2 + (i % 3) * 0.4;
-    const elev = ((i * 7) % 10) / 10 * 2.2 - 0.5;
-    const speed = 3.0 + ((i * 13) % 7) * 0.65;
-    cubes.push({ mesh, dir: new THREE.Vector3(Math.cos(angle), elev, Math.sin(angle)).normalize(), speed });
-    group.add(mesh);
-  }
+  const pools = new Map();
   scene.add(group);
+
+  function getPool(key) {
+    if (pools.has(key)) return pools.get(key);
+    const cubes = [];
+    for (let i = 0; i < 30; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#ffffff' : '#7ae7ff' });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.visible = false;
+      const angle = (i / 30) * Math.PI * 2 + (i % 3) * 0.4;
+      const elev = ((i * 7) % 10) / 10 * 2.2 - 0.5;
+      const speed = 3.0 + ((i * 13) % 7) * 0.65;
+      cubes.push({ mesh, dir: new THREE.Vector3(Math.cos(angle), elev, Math.sin(angle)).normalize(), speed });
+      group.add(mesh);
+    }
+    pools.set(key, cubes);
+    return cubes;
+  }
 
   return {
     update(t, vanishEvents, cast) {
-      for (const c of cubes) c.mesh.visible = false;
+      for (const cubes of pools.values()) {
+        for (const c of cubes) c.mesh.visible = false;
+      }
       for (const ev of vanishEvents || []) {
         const rig = cast.get(ev.id);
         if (!rig) continue;
         const dt = t - ev.at;
         if (dt >= -0.8 && dt < -0.2) {
-          // 3-4 single-frame white blinks before vanish
           const blink = Math.floor((dt + 0.8) * 15) % 3 === 0;
           rig.setWhiteFlash(blink ? 1.8 : 0);
         } else if (dt >= -0.2 && dt < 0) {
@@ -33,6 +41,7 @@ export function createVanishBurst(scene) {
           rig.setWhiteFlash(0);
           rig.root.visible = false;
           if (dt < 0.65) {
+            const cubes = getPool(`${ev.id}@${ev.at}`);
             const origin = rig.root.position.clone().add(new THREE.Vector3(0, 2.8, 0));
             const s = Math.max(0.001, 1 - dt / 0.65);
             for (const c of cubes) {
@@ -89,7 +98,7 @@ export function drawOverlay(overlayCanvas, t, plan, camera, cast) {
       ctx.save();
       ctx.translate(sx, sy);
       ctx.scale(pop, pop);
-      ctx.font = '900 110px "Segoe UI", Arial, sans-serif';
+      ctx.font = '900 112px "CaptionDisplay", "Segoe UI", Arial, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineWidth = 18;
@@ -117,29 +126,77 @@ export function drawOverlay(overlayCanvas, t, plan, camera, cast) {
     }
   }
 
-  // 3. Lower-third captions (TikTok/Shorts safe box, 1-3 words, stressed word highlighted)
+  // 3. Lower-third viral captions (TikTok/Shorts safe box, pop-in bounce, active word highlight, auto-fit)
   const cap = (plan.captions || []).find((c) => t >= c.from && t < c.to);
   if (cap) {
-    const words = cap.text.split(' ');
+    const words = cap.text.split(/\s+/).filter(Boolean);
     const y = H * 0.72;
-    ctx.save();
-    ctx.font = '900 74px "Segoe UI", Arial, sans-serif';
-    ctx.textBaseline = 'middle';
-    const gap = 22;
-    const widths = words.map((w) => ctx.measureText(w).width);
-    const totalW = widths.reduce((a, b) => a + b, 0) + gap * (words.length - 1);
-    let x = (W - totalW) / 2;
+    const maxW = W * 0.78;
+    const dt = Math.max(0, t - cap.from);
+    // Snappy elastic pop-in over first 0.11s
+    const chunkPop = dt < 0.06
+      ? 0.84 + (dt / 0.06) * 0.23
+      : (dt < 0.11 ? 1.07 - ((dt - 0.06) / 0.05) * 0.07 : 1.0);
 
+    // Determine active spoken word index (if per-word timings exist)
+    let activeWordIdx = -1;
+    if (Array.isArray(cap.words) && cap.words.length === words.length) {
+      activeWordIdx = cap.words.findIndex((w) => t >= w.s - 0.02 && t <= w.e + 0.04);
+      if (activeWordIdx === -1) {
+        // Hold last spoken word until next starts
+        for (let i = cap.words.length - 1; i >= 0; i--) {
+          if (t >= cap.words[i].s) { activeWordIdx = i; break; }
+        }
+      }
+    }
+
+    ctx.save();
+    let fontSize = 76;
+    const gapBase = 24;
+    ctx.font = `900 ${fontSize}px "CaptionDisplay", "Segoe UI", Arial, sans-serif`;
+    let widths = words.map((w) => ctx.measureText(w).width);
+    let totalW = widths.reduce((a, b) => a + b, 0) + gapBase * Math.max(0, words.length - 1);
+    if (totalW > maxW) {
+      const shrink = maxW / totalW;
+      fontSize = Math.max(46, Math.floor(fontSize * shrink));
+      ctx.font = `900 ${fontSize}px "CaptionDisplay", "Segoe UI", Arial, sans-serif`;
+      widths = words.map((w) => ctx.measureText(w).width);
+      totalW = widths.reduce((a, b) => a + b, 0) + gapBase * shrink * Math.max(0, words.length - 1);
+    }
+    const gap = words.length > 1 ? (totalW - widths.reduce((a, b) => a + b, 0)) / (words.length - 1) : 0;
+
+    ctx.translate(W / 2, y);
+    ctx.scale(chunkPop, chunkPop);
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    ctx.miterLimit = 2;
+
+    let cursorX = -totalW / 2;
     for (let i = 0; i < words.length; i++) {
-      const isStress = cap.stress && words[i].toLowerCase().replace(/[^a-z0-9]/g, '') === cap.stress.toLowerCase();
-      ctx.textAlign = 'left';
-      ctx.lineWidth = 16;
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#111218';
-      ctx.strokeText(words[i], x, y);
-      ctx.fillStyle = isStress ? '#ffd43b' : '#ffffff';
-      ctx.fillText(words[i], x, y);
-      x += widths[i] + gap;
+      const wCenter = cursorX + widths[i] / 2;
+      const isHighlight = activeWordIdx !== -1
+        ? i === activeWordIdx
+        : Boolean(cap.stress && words[i].toLowerCase().replace(/[^a-z0-9]/g, '') === cap.stress.toLowerCase());
+
+      ctx.save();
+      ctx.translate(wCenter, 0);
+      if (isHighlight) ctx.scale(1.09, 1.09);
+
+      // Soft drop shadow for readability over bright skies/highlights
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 6;
+      ctx.lineWidth = Math.max(12, Math.round(fontSize * 0.22));
+      ctx.strokeStyle = '#101116';
+      ctx.strokeText(words[i], 0, 0);
+
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = isHighlight ? '#ffd43b' : '#ffffff';
+      ctx.fillText(words[i], 0, 0);
+      ctx.restore();
+
+      cursorX += widths[i] + gap;
     }
     ctx.restore();
   }

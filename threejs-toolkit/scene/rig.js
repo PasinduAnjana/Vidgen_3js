@@ -1,34 +1,30 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-function makeShirtTexture(colorHex, accentHex, style = 'hoodie') {
+function makeShirtFrontOverlay(accentHex, style = 'hoodie') {
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 256;
+  c.width = 512; c.height = 512;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = colorHex;
-  ctx.fillRect(0, 0, 256, 256);
-
-  // Subtle fabric grain
-  ctx.fillStyle = 'rgba(255,255,255,0.04)';
-  for (let y = 0; y < 256; y += 6) ctx.fillRect(0, y, 256, 2);
+  ctx.clearRect(0, 0, 512, 512);
+  ctx.scale(2, 2);
 
   if (style === 'hoodie') {
-    // Collar + drawstrings + front pocket
+    // Collar + drawstrings + front pocket + emblem (front-only decal)
     ctx.fillStyle = accentHex;
     ctx.beginPath();
     ctx.arc(128, 0, 48, 0, Math.PI);
     ctx.fill();
     ctx.strokeStyle = '#f4f4f4';
     ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(108, 36); ctx.lineTo(104, 100);
     ctx.moveTo(148, 36); ctx.lineTo(152, 100);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(0,0,0,0.14)';
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
     ctx.beginPath();
     ctx.roundRect(62, 158, 132, 66, 14);
     ctx.fill();
-    // Simple geometric emblem on chest
     ctx.fillStyle = accentHex;
     ctx.beginPath();
     ctx.arc(128, 102, 22, 0, Math.PI * 2);
@@ -45,7 +41,6 @@ function makeShirtTexture(colorHex, accentHex, style = 'hoodie') {
     ctx.fillStyle = accentHex;
     ctx.fillRect(54, 42, 148, 18);
   } else {
-    // tshirt
     ctx.fillStyle = accentHex;
     ctx.fillRect(0, 0, 256, 24);
   }
@@ -144,11 +139,19 @@ export function createR6Character(spec, faceBank) {
   } = spec;
 
   const skinMat = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.72, metalness: 0.02 });
-  const shirtTex = makeShirtTexture(shirt, shirtAccent, shirtStyle);
-  const torsoMat = new THREE.MeshStandardMaterial({ map: shirtTex, roughness: 0.75, metalness: 0.02 });
-  const sleeveMat = new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.75, metalness: 0.02 });
+  const torsoMat = new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.78, metalness: 0.02 });
+  const shirtFrontMat = new THREE.MeshStandardMaterial({
+    map: makeShirtFrontOverlay(shirtAccent, shirtStyle),
+    transparent: true,
+    alphaTest: 0.05,
+    roughness: 0.78,
+    metalness: 0.02,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  const sleeveMat = new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.78, metalness: 0.02 });
   const pantsTex = makePantsTexture(pants);
-  const legMat = new THREE.MeshStandardMaterial({ map: pantsTex, roughness: 0.78, metalness: 0.02 });
+  const legMat = new THREE.MeshStandardMaterial({ map: pantsTex, roughness: 0.80, metalness: 0.02 });
 
   const bodyMats = [skinMat, torsoMat, sleeveMat, legMat];
 
@@ -165,6 +168,11 @@ export function createR6Character(spec, faceBank) {
   torso.receiveShadow = true;
   hip.add(torso);
 
+  // Front-only shirt graphic plane so hoodie drawstrings/pockets never wrap onto the back
+  const shirtFront = new THREE.Mesh(new THREE.PlaneGeometry(1.86, 1.86), shirtFrontMat);
+  shirtFront.position.set(0, 0, 0.508);
+  torso.add(shirtFront);
+
   // Neck & Head
   const neck = new THREE.Group();
   neck.position.set(0, 1.0, 0);
@@ -176,10 +184,13 @@ export function createR6Character(spec, faceBank) {
   head.receiveShadow = true;
   neck.add(head);
 
-  // Sharp face plane slightly in front of head (+Z = forward)
+  // Lit sharp face plane slightly in front of head (+Z = forward) so faces react naturally to mood lighting
   const faceSet = faceBank[gender] || faceBank.male;
-  const faceMat = new THREE.MeshBasicMaterial({
-    map: faceSet.get(defaultFace) || faceSet.get('neutral'),
+  const initFaceTex = faceBank.get ? faceBank.get(gender, defaultFace) : (faceSet.get(defaultFace) || faceSet.get('neutral'));
+  const faceMat = new THREE.MeshStandardMaterial({
+    map: initFaceTex,
+    roughness: 0.72,
+    metalness: 0.0,
     transparent: true,
     alphaTest: 0.05,
     depthWrite: false,
@@ -198,23 +209,34 @@ export function createR6Character(spec, faceBank) {
     head.add(acc);
   }
 
-  // Arms (left is +X, right is -X when character faces +Z)
-  const armGeo = new RoundedBoxGeometry(0.96, 1.96, 0.96, 2, 0.07);
+  // Arms with visible skin-colored hands (left is +X, right is -X when character faces +Z)
+  const sleeveGeo = new RoundedBoxGeometry(0.96, 1.56, 0.96, 2, 0.07);
+  const handGeo = new RoundedBoxGeometry(0.90, 0.44, 0.90, 2, 0.08);
   const leftShoulder = new THREE.Group();
   leftShoulder.position.set(1.5, 0.78, 0);
   hip.add(leftShoulder);
-  const leftArm = new THREE.Mesh(armGeo, sleeveMat);
-  leftArm.position.set(0, -0.78, 0);
+  const leftArm = new THREE.Mesh(sleeveGeo, sleeveMat);
+  leftArm.position.set(0, -0.58, 0);
   leftArm.castShadow = true;
-  leftShoulder.add(leftArm);
+  leftArm.receiveShadow = true;
+  const leftHand = new THREE.Mesh(handGeo, skinMat);
+  leftHand.position.set(0, -1.56, 0);
+  leftHand.castShadow = true;
+  leftHand.receiveShadow = true;
+  leftShoulder.add(leftArm, leftHand);
 
   const rightShoulder = new THREE.Group();
   rightShoulder.position.set(-1.5, 0.78, 0);
   hip.add(rightShoulder);
-  const rightArm = new THREE.Mesh(armGeo, sleeveMat);
-  rightArm.position.set(0, -0.78, 0);
+  const rightArm = new THREE.Mesh(sleeveGeo, sleeveMat);
+  rightArm.position.set(0, -0.58, 0);
   rightArm.castShadow = true;
-  rightShoulder.add(rightArm);
+  rightArm.receiveShadow = true;
+  const rightHand = new THREE.Mesh(handGeo, skinMat);
+  rightHand.position.set(0, -1.56, 0);
+  rightHand.castShadow = true;
+  rightHand.receiveShadow = true;
+  rightShoulder.add(rightArm, rightHand);
 
   const rightHandAnchor = new THREE.Group();
   rightHandAnchor.position.set(0, -1.78, 0.25);
@@ -255,8 +277,10 @@ export function createR6Character(spec, faceBank) {
     leftHip,
     rightHip,
     bodyMats,
-    setFace(name) {
-      const tex = faceSet.get(name) || faceSet.get(defaultFace) || faceSet.get('neutral');
+    setFace(name, mouthOverride = null) {
+      const tex = faceBank.get
+        ? faceBank.get(gender, name || defaultFace, mouthOverride)
+        : (faceSet.get(name) || faceSet.get(defaultFace) || faceSet.get('neutral'));
       if (faceMat.map !== tex) {
         faceMat.map = tex;
         faceMat.needsUpdate = true;

@@ -6,13 +6,59 @@ function smoothstep(x) { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); }
 // Extreme silent/reaction faces that should NOT be overwritten by lip-sync frames
 const NO_LIPSYNC_FACES = new Set(['shocked', 'furious', 'scared', 'cry', 'dead', 'sleepy']);
 
-export function poseCharacter(rig, t, state = {}) {
+function snapshotRigPose(rig) {
+  return {
+    hipY: rig.hip.position.y,
+    hipRot: rig.hip.rotation.clone(),
+    neckRot: rig.neck.rotation.clone(),
+    lShRot: rig.leftShoulder.rotation.clone(),
+    rShRot: rig.rightShoulder.rotation.clone(),
+    lHipRot: rig.leftHip.rotation.clone(),
+    rHipRot: rig.rightHip.rotation.clone(),
+  };
+}
+
+function applyBlendedPose(rig, a, b, alpha) {
+  const k = smoothstep(alpha);
+  rig.hip.position.y = THREE.MathUtils.lerp(a.hipY, b.hipY, k);
+  const lerpEuler = (dst, e1, e2) => {
+    dst.set(
+      THREE.MathUtils.lerp(e1.x, e2.x, k),
+      THREE.MathUtils.lerp(e1.y, e2.y, k),
+      THREE.MathUtils.lerp(e1.z, e2.z, k),
+    );
+  };
+  lerpEuler(rig.hip.rotation, a.hipRot, b.hipRot);
+  lerpEuler(rig.neck.rotation, a.neckRot, b.neckRot);
+  lerpEuler(rig.leftShoulder.rotation, a.lShRot, b.lShRot);
+  lerpEuler(rig.rightShoulder.rotation, a.rShRot, b.rShRot);
+  lerpEuler(rig.leftHip.rotation, a.lHipRot, b.lHipRot);
+  lerpEuler(rig.rightHip.rotation, a.rHipRot, b.rHipRot);
+}
+
+function pickMouthForWord(activeWord, t) {
+  if (activeWord && activeWord.w) {
+    const clean = activeWord.w.toLowerCase().replace(/[^a-z]/g, '');
+    const dur = Math.max(0.06, (activeWord.e ?? t + 0.12) - (activeWord.s ?? t));
+    const u = clamp((t - (activeWord.s ?? t)) / dur, 0, 0.999);
+    if (u > 0.86) return null; // brief close at end of word
+    const idx = Math.floor(u * Math.max(1, clean.length));
+    const ch = clean[idx] || 'a';
+    if ('ouwy'.includes(ch)) return 'talk_c';
+    if ('ei'.includes(ch)) return 'talk_b';
+    if ('a'.includes(ch)) return 'talk_a';
+    return ['talk_a', 'talk_b', 'talk_c'][Math.floor(u * 3) % 3];
+  }
+  const mouths = ['talk_a', 'talk_b', 'talk_c', null];
+  return mouths[Math.floor(t / 0.11) % mouths.length];
+}
+
+function applySinglePose(rig, t, state = {}) {
   const {
     anim = 'idle',
     pose = 'none',
     speed = 8.0,
     phase = 0,
-    face = null,
     talking = false,
     isSpeakingNow = true,
     lookAt = null,
@@ -202,15 +248,40 @@ export function poseCharacter(rig, t, state = {}) {
     rig.hip.rotation.x += (Math.PI / 2) * k;
     rig.hip.position.y = THREE.MathUtils.lerp(rig.hip.position.y, 0.55, k);
   }
+}
 
-  // 7. Face selection & real lip-sync (works with expressive faces too, not just neutral/smile!)
-  let expr = face || rig.defaultFace || 'neutral';
-  if (activelySpeaking && !NO_LIPSYNC_FACES.has(expr)) {
-    const mouths = ['talk_a', 'talk_b', 'talk_c', expr];
-    expr = mouths[Math.floor(t / 0.10) % mouths.length];
-  } else if (expr === 'neutral' || expr === 'smile' || expr === 'bored' || expr === 'happy' || expr === 'smug') {
-    const blinkCycle = (t + phase * 1.7) % 3.4;
-    if (blinkCycle > 3.28) expr = 'blink';
+export function poseCharacter(rig, t, state = {}) {
+  const {
+    phase = 0,
+    face = null,
+    talking = false,
+    isSpeakingNow = true,
+    activeWord = null,
+    prevState = null,
+    blend = 1,
+  } = state;
+
+  if (prevState && blend < 1) {
+    applySinglePose(rig, t, { ...state, ...prevState });
+    const poseA = snapshotRigPose(rig);
+    applySinglePose(rig, t, state);
+    const poseB = snapshotRigPose(rig);
+    applyBlendedPose(rig, poseA, poseB, blend);
+  } else {
+    applySinglePose(rig, t, state);
   }
-  rig.setFace(expr);
+
+  // 7. Expression-preserving lip-sync (keeps angry/sad/happy/smug eyes & brows while moving mouth!)
+  let expr = face || rig.defaultFace || 'neutral';
+  const activelySpeaking = Boolean(talking && isSpeakingNow);
+  if (activelySpeaking && !NO_LIPSYNC_FACES.has(expr)) {
+    const mouth = pickMouthForWord(activeWord, t);
+    rig.setFace(expr, mouth);
+  } else {
+    if (expr === 'neutral' || expr === 'smile' || expr === 'bored' || expr === 'happy' || expr === 'smug') {
+      const blinkCycle = (t + phase * 1.7) % 3.4;
+      if (blinkCycle > 3.28) expr = 'blink';
+    }
+    rig.setFace(expr, null);
+  }
 }

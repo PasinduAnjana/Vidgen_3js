@@ -225,7 +225,20 @@ for (let idx = 0; idx < segments.length; idx++) {
   const trimEndSec = Math.min(fullDurSec, lastE + TAIL_KEEP);
   const startByte = secToBytes(trimStartSec);
   const endByte = Math.min(fullPcm.length, Math.max(startByte, secToBytes(trimEndSec)));
-  const trimmedPcm = fullPcm.subarray(startByte, endByte);
+  const trimmedPcm = Buffer.from(fullPcm.subarray(startByte, endByte));
+  // Apply short 6ms fade-in and 8ms fade-out ramps so segment splices never click/pop
+  const totalSamples = Math.floor(trimmedPcm.length / 2);
+  const fadeInSamples = Math.min(Math.round(SAMPLE_RATE * 0.006), Math.floor(totalSamples / 2));
+  const fadeOutSamples = Math.min(Math.round(SAMPLE_RATE * 0.008), Math.floor(totalSamples / 2));
+  for (let s = 0; s < fadeInSamples; s++) {
+    const k = s / Math.max(1, fadeInSamples);
+    trimmedPcm.writeInt16LE(Math.round(trimmedPcm.readInt16LE(s * 2) * k), s * 2);
+  }
+  for (let s = 0; s < fadeOutSamples; s++) {
+    const idxSample = totalSamples - 1 - s;
+    const k = s / Math.max(1, fadeOutSamples);
+    trimmedPcm.writeInt16LE(Math.round(trimmedPcm.readInt16LE(idxSample * 2) * k), idxSample * 2);
+  }
   const actualTrimStart = startByte / BYTES_PER_SEC;
   const actualTrimDur = trimmedPcm.length / BYTES_PER_SEC;
 
@@ -267,17 +280,25 @@ const wordsPath = path.join(outDir, 'words.json');
 fs.writeFileSync(wordsPath, JSON.stringify(words, null, 2));
 
 // Build 1-3 word caption chunks broken at punctuation (every spoken word exactly once)
+const STOP_WORDS = new Set([
+  'the', 'and', 'for', 'that', 'this', 'with', 'from', 'they', 'them', 'their', 'there', 'where',
+  'when', 'what', 'which', 'about', 'into', 'just', 'very', 'really', 'actually', 'something',
+  'anything', 'everything', 'because', 'through', 'before', 'after', 'would', 'could', 'should',
+]);
 const captions = [];
 let buf = [];
 const flushChunk = () => {
   if (!buf.length) return;
   const chunkText = buf.map((x) => x.w).join(' ');
-  const longest = buf.reduce((a, b) => (b.w.length > a.w.length ? b : a), buf[0]);
+  const candidates = buf.filter((x) => !STOP_WORDS.has(x.w.toLowerCase().replace(/[^a-z]/g, '')));
+  const pool = candidates.length ? candidates : buf;
+  const stressWord = pool.reduce((a, b) => (b.w.length > a.w.length ? b : a), pool[0]);
   captions.push({
     from: buf[0].s,
     to: Number((buf[buf.length - 1].e + 0.08).toFixed(3)),
     text: chunkText,
-    stress: longest.w.replace(/[^a-zA-Z0-9]/g, ''),
+    stress: stressWord.w.replace(/[^a-zA-Z0-9]/g, ''),
+    words: buf.map((x) => ({ w: x.w, s: x.s, e: x.e })),
   });
   buf = [];
 };

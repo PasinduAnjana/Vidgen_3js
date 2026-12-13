@@ -17,9 +17,10 @@
      `sidewalk_paver` (`concrete_tiles_01`), `cobblestone` (`ground_tiles_21`), `diner_tile` (`floor_tiles_01`), `grass_stylized` (`grass_07`),
      `metal_painted` (`metal_01`, tintable), and `roof_shingles` (`roof_tiles_02`). Load them via
      `matPack.getMaterial(name, { repeat: [x, y], color, normalScale })`.
-     - **Creating new materials:** Always use **stylized cartoony PBR textures with high detail (`512×512` is fine)**.
-     - **Source order:** First check **`https://freestylized.com/all-textures/`** for a matching texture. **Only generate a new texture if it is not found there.**
-     - **No procedural math textures:** When generating new textures, **do not** generate procedural textures using math (no canvas noise/pixel loops or programmatic brick/wood grids). Instead, use **image generation** to create clean, seamless stylized textures.
+     - **Asset quality (high visual craft, NOT high poly):** Build clean low-to-mid poly meshes with crisp silhouettes, beveled corners (`RoundedBoxGeometry`), layered trims, window frames, baseboards, and grounded storytelling props. Do **not** use bloated high-poly meshes (they waste render time and create visual noise on phone screens), and do **not** leave bare untextured boxes.
+     - **Creating new materials:** Always use **stylized cartoony PBR textures with high detail (`512×512` or `1024×1024`)**.
+     - **Source order:** First check **`https://freestylized.com/all-textures/`** for common materials (brick, wood, stone, tile, grass, plaster, metal, asphalt, roof). **Only generate a new texture if it is not found there.**
+     - **No math/procedural textures:** When generating new textures, **NEVER** generate textures with math functions (no canvas noise/pixel loops, sine-wave wood grain, or programmatic brick/tile grids). Always use **image generation** to produce seamless stylized textures and save them in `<project>/assets/materials/<name>/albedo.png` (plus optional `normal.png`, `roughness.png`, `metalness.png`, `ao.png`).
   3. **Ghibli/BOTW Stylized Foliage (`scene/foliage.js`):**
      For bright, puffy painterly trees instead of faceted blocks, use a custom `ShaderMaterial` combining **blended radial sphere normals**,
      **Half-Lambert wrapped diffuse** mapped onto a vibrant 3-stop chromatic ramp (`uColorShadow -> uColorMid -> uColorHighlight`), **fake
@@ -28,7 +29,7 @@
      crisp dappled leaf shadows onto trunks and ground. Drive gentle wind sway purely from `t` (`updateWind(t)`).
 - A story needs 2-5 places, revisited from new angles. Typical: a main street, a home interior, a school or workplace, a shop or cafe, one
   special place for the twist.
-- **ALWAYS build new story-specific scenes instead of recycling starter places:** Do NOT force a new story into the 4 starter scenes (`main_street`, `park`, `bedroom`, `diner_interior`). Every new video should normally introduce **new custom-built places** in `scene/places.js` (registered in `PLACE_BUILDERS` in `scene/main.js`) tailored to its premise and props. Only reuse an existing place if it is a genuinely exact match for the story and the user approves reusing it.
+- **ALWAYS build new story-specific scenes in `<project>/places.js` (keep the core engine untouched):** Do NOT force a new story into the 4 starter scenes (`main_street`, `park`, `bedroom`, `diner_interior`). Every new video should live in its own isolated folder (e.g. `projects/<story-name>/`) with custom-built places in `<project>/places.js` (`export const PLACES = { ... }`) and custom hand props in `<project>/props.js` (`export const PROPS = { ... }`). Only reuse an existing place if it is a genuinely exact match for the story and the user approves reusing it.
 
 ## 2. Building a place (do it as code, so it can be rebuilt)
 - One builder function per kind of place (`buildStreet(scene)`, `buildRoom(scene, kind)`, ...) that creates everything under a dedicated

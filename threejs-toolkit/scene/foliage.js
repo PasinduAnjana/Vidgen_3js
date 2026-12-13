@@ -239,8 +239,6 @@ function createGhibliLeafMaterial(tex, pal) {
         col *= mix(vec3(1.0), sunTint, 0.48);
 
         gl_FragColor = vec4(col, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
         #include <fog_fragment>
       }
     `,
