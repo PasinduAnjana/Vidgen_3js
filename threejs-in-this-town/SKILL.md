@@ -28,6 +28,21 @@ Keep these three layers apart, also when you talk to the user:
 2. **Measured baseline - the default.** What viral shorts of this kind had in common (`viral_patterns.md`): a readable face early, few places, captions, a clear voice. Formats move; break a point on purpose if the user wants to, and look at the result.
 3. **Style - the user's.** World, body proportions, faces, camera style, captions, voice, tone, graphics, music. The numbers in this skill describe the tested defaults, not the only way. Offer the options in `styles.md`, build one sample in the chosen style, let the user judge it.
 
+## Channel Production Defaults (Locked Style — Apply Automatically in Every New Chat)
+Unless the user explicitly asks for a different style, every new video in this repo uses these tested viral TikTok defaults:
+- **Voice & Speech Style (OmniVoice on Colab T4 GPU):**
+  - Use `node tools/voice-omnivoice.mjs <script.txt> <outDir> --speed 1.12 --sentence-pause 0.16 --scene-pause 0.45 --gpu T4` (runs OmniVoice `float16`, 32 steps + `faster-whisper` word alignment on Colab T4 GPU and auto-stops the GPU on exit).
+  - Before running `voice-omnivoice.mjs` in a fresh VM, ensure the channel voice profile exists at `/home/antigravity/voice-profiles/default_ref.wav` and `default_ref.txt` (if missing and `gdrive` is connected, download them from Google Drive `Vidgen/voice-profile/`).
+  - If `colab` is not yet signed in, run the quick PKCE OAuth flow (`colab_cli/auth.py` with `autogenerate_code_verifier=True` + `<credential-card>`), or fall back to `node tools/voice.mjs <script.txt> <outDir> --preset tiktok` if the user prefers local Edge TTS.
+- **Two-Gear Pacing & Sound Design:**
+  - **Setup gear:** Snappy, zero-dead-air narration (`--sentence-pause 0.16`, fast 1.2–2.2s camera cuts) with continuous upbeat BGM (`--music-db -10`) and timed SFX on physical actions.
+  - **Twist gear:** Use `[pause 0.55]` in `script.txt` and `--music-stop <sec>` (or `plan.musicStop`) in `render.mjs`/`render-colab.mjs` to **hard-cut the background music to dead silence** right when the twist lands.
+- **Captions:** Set `"captionStyle": "single"` in `plan.json` for bold centered 1-word TikTok captions (auto-highlighted yellow on ALL-CAPS / `!` shouts).
+- **3D Look & Camera Energy:**
+  - Use the upgraded smooth cylindrical R6 rig (`rig.js` with grounded contact shadows, ribbed star beanies, party hats, 3D glasses, custom `shirtText`), bold cartoon faces (`wink`, `happy`, `laugh`, `shocked`), and expressive physical animations (`run`, `flinch`, `look_around`, `cover_eyes`, `dribble`, `throw`).
+  - Mix dynamic camera angles: `aerial` neighborhood establishing sweeps, `low_hero` upward hero shots, `crashZoom` FOV punch-ins on reveals, comic `speed_lines`, skybox-safe horizon/moon/lamp-cone helpers (`/scene/atmosphere.js`), and CC0 `.glb` props (`/scene/kits.js`).
+- **GPU Rendering:** Offload full `1080×1920 @ 30 fps` renders to Colab T4 GPU via `node tools/render-colab.mjs <plan.resolved.json> <out.mp4> --voice <voice.wav> [--music ...] [--music-stop ...] --workers 4 --gpu T4` (auto-stops GPU on exit), then upload finished MP4s to Google Drive when `gdrive` is connected.
+
 ## Workflow
 **Once per user (setup)** - if the user's Three.js toolkit already exists, read their `TOOLS.md` and go straight to the per-video steps:
 1. Check the environment: Node.js 20+, Chromium/Edge/Chrome (or Playwright bundled Chromium), ffmpeg (or `ffmpeg-static`), and optionally Python 3.10+ for local TTS (`kokoro-onnx`) / alignment (`faster-whisper`).
