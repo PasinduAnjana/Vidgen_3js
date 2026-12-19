@@ -75,9 +75,10 @@ Each set has seamless `albedo.png`, OpenGL `normal.png`, `roughness.png`, `metal
   - `createTieredTree(x, z, scale, 'spring')` — slender S-curved branching trunk + airy two-tier fine leaf spray.
   - `createGhibliBushPlanter(x, z, withBlossoms)`, `createGrassTuft(x, y, z, scale)`, and `loadCustomGLB(url, targetHeight)`.
 
-## Character Options (R6 rig, 5.0 units tall)
-- Accessories: `cap`, `hair_short`, `hair_long`, `chef_hat`, `beanie`, `headphones`, `none`
+## Character Options (R6 rig, 5.0 units tall, rounded cylindrical head + grounded contact shadow)
+- Accessories: `cap`, `hair_short`, `hair_long`, `chef_hat`, `beanie` (ribbed cuff + star badge), `party_hat`, `headphones`, `none` (plus optional `"glasses": true` and `"shirtText": "..."`)
 - Shirt styles: `hoodie`, `jacket`, `tshirt`, `apron`
-- Animations: `idle`, `walk`, `wave`, `point`, `laugh`, `cheer`, `dance`, `jump`, `sit`, `eat`, `phone`, `flip_burger`
+- Animations: `idle`, `walk`, `run`, `wave`, `point`, `laugh`, `cheer`, `dance`, `jump`, `sit`, `eat`, `phone`, `flip_burger`, `flinch`, `look_around`, `cover_eyes`, `dribble`, `throw`
 - Poses: `none`, `arms_up`, `shock`, `shrug`, `facepalm`, `head_down`, `point`
-- Faces (29): `neutral`, `talk_a`, `talk_b`, `talk_c`, `blink`, `smile`, `grin`, `laugh`, `happy`, `smug`, `side_eye`, `bored`, `worried`, `sad`, `cry`, `angry`, `furious`, `shocked`, `scared`, `surprised`, `suspicious`, `determined`, `nervous`, `sleepy`, `evil`, `confused`, `embarrassed`, `love`, `dead`
+- Faces (30): `neutral`, `talk_a`, `talk_b`, `talk_c`, `blink`, `smile`, `grin`, `laugh`, `happy`, `wink`, `smug`, `side_eye`, `bored`, `worried`, `sad`, `cry`, `angry`, `furious`, `shocked`, `scared`, `surprised`, `suspicious`, `determined`, `nervous`, `sleepy`, `evil`, `confused`, `embarrassed`, `love`, `dead`
+- Camera & Overlay Extras: `"captionStyle": "single"` for 1-word bold centered TikTok captions; shot sizes include `low_hero` & `aerial`; shots support `"crashZoom": { "at": 3.5, "dur": 0.16, "fovDelta": -14 }`; skybox-safe depth helpers in `/scene/atmosphere.js` (`createHorizonBackdrop`, `createLampLightCone`, `createNightMoon`) and CC0 `.glb` loader in `/scene/kits.js` (`loadGLBAsset`).

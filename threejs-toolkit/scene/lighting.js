@@ -320,15 +320,15 @@ export async function createLightingController(scene, renderer, postPasses = {})
     sun.position.set(...p.sunPos);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.bias = -0.0005;
-    sun.shadow.normalBias = 0.04;
-    const d = 52;
+    sun.shadow.bias = -0.00035;
+    sun.shadow.normalBias = 0.03;
+    const d = 34;
     sun.shadow.camera.left = -d;
     sun.shadow.camera.right = d;
     sun.shadow.camera.top = d;
     sun.shadow.camera.bottom = -d;
     sun.shadow.camera.near = 2;
-    sun.shadow.camera.far = 160;
+    sun.shadow.camera.far = 140;
     sun.shadow.camera.updateProjectionMatrix();
     group.add(sun);
 

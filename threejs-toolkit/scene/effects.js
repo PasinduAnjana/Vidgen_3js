@@ -77,18 +77,21 @@ export function drawOverlay(overlayCanvas, t, plan, camera, cast) {
     }
 
     if (st.type === 'speed_lines') {
-      const seed = Math.floor(t * 15);
+      const seed = Math.floor(t * 18);
+      const count = st.count ?? 28;
+      const cx = st.subject ? sx : W * 0.5;
+      const cy = st.subject ? sy : H * 0.42;
       ctx.save();
-      ctx.strokeStyle = 'rgba(255,255,255,0.88)';
-      ctx.lineWidth = 6;
+      ctx.strokeStyle = st.color || 'rgba(255,255,255,0.82)';
       ctx.lineCap = 'round';
-      for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 2 + ((seed * 19 + i * 7) % 10) * 0.02;
-        const r1 = 220 + ((seed + i * 11) % 5) * 18;
-        const r2 = r1 + 110 + ((seed * 3 + i * 5) % 6) * 20;
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + ((seed * 19 + i * 7) % 10) * 0.018;
+        const r1 = (st.innerRadius ?? 300) + ((seed + i * 11) % 6) * 28;
+        const r2 = Math.max(W, H) * 0.85;
+        ctx.lineWidth = 4 + ((i + seed) % 4) * 2.5;
         ctx.beginPath();
-        ctx.moveTo(sx + Math.cos(a) * r1, sy + Math.sin(a) * r1);
-        ctx.lineTo(sx + Math.cos(a) * r2, sy + Math.sin(a) * r2);
+        ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+        ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
         ctx.stroke();
       }
       ctx.restore();

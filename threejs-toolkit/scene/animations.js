@@ -156,6 +156,57 @@ function applySinglePose(rig, t, state = {}) {
     rig.leftShoulder.rotation.set(-0.5 + breathe * 0.08, 0, 0.12);
     rig.hip.rotation.x = 0.08 + Math.max(0, flip) * 0.05;
     rig.neck.rotation.x = 0.12 - Math.max(0, flip) * 0.08;
+  } else if (anim === 'run' || anim === 'sprint') {
+    const p = t * 14.5 + phase;
+    const s = Math.sin(p);
+    rig.hip.rotation.x = 0.22;
+    rig.hip.position.y = 3.0 + Math.abs(s) * 0.26;
+    rig.hip.rotation.y = s * 0.14;
+    rig.leftHip.rotation.x = s * 1.08;
+    rig.rightHip.rotation.x = -s * 1.08;
+    rig.leftShoulder.rotation.x = -s * 1.05;
+    rig.rightShoulder.rotation.x = s * 1.05;
+    rig.neck.rotation.x = -0.14;
+  } else if (anim === 'flinch') {
+    const tremor = Math.sin(t * 22 + phase) * 0.04;
+    rig.hip.position.y = 2.86 + Math.abs(tremor) * 0.6;
+    rig.hip.rotation.x = -0.26 + tremor;
+    rig.leftShoulder.rotation.set(-1.65, 0.28, 0.45 + tremor);
+    rig.rightShoulder.rotation.set(-1.65, -0.28, -0.45 - tremor);
+    rig.leftHip.rotation.x = 0.24;
+    rig.rightHip.rotation.x = -0.18;
+    rig.neck.rotation.x = -0.16;
+  } else if (anim === 'look_around') {
+    const scan = Math.sin(t * 2.6 + phase);
+    rig.hip.position.y = 3.0 + breathe * 0.04;
+    rig.hip.rotation.y = scan * 0.24;
+    rig.neck.rotation.y = scan * 0.58;
+    rig.neck.rotation.x = Math.sin(t * 5.2 + phase) * 0.06;
+    rig.leftShoulder.rotation.set(-0.28, 0, 0.14);
+    rig.rightShoulder.rotation.set(-0.28, 0, -0.14);
+  } else if (anim === 'cover_eyes') {
+    const sway = Math.sin(t * 3.4 + phase) * 0.05;
+    rig.hip.position.y = 3.0 + breathe * 0.04;
+    rig.hip.rotation.z = sway;
+    rig.leftShoulder.rotation.set(-2.25, -0.48, 0.34);
+    rig.rightShoulder.rotation.set(-2.25, 0.48, -0.34);
+    rig.neck.rotation.x = 0.14;
+  } else if (anim === 'dribble') {
+    const b = Math.sin(t * 9.5 + phase);
+    rig.hip.position.y = 2.88 + Math.abs(b) * 0.16;
+    rig.hip.rotation.x = 0.14;
+    rig.hip.rotation.z = b * 0.06;
+    rig.rightShoulder.rotation.set(-0.85 - Math.max(0, b) * 0.52, 0.15, -0.22);
+    rig.leftShoulder.rotation.set(-0.45, 0, 0.32 + b * 0.08);
+    rig.leftHip.rotation.x = -0.16;
+    rig.rightHip.rotation.x = 0.16;
+  } else if (anim === 'throw') {
+    const u = ((t * 2.2 + phase) % 1 + 1) % 1;
+    const armX = u < 0.4 ? THREE.MathUtils.lerp(-0.4, -2.85, u / 0.4) : THREE.MathUtils.lerp(-2.85, -0.75, (u - 0.4) / 0.6);
+    rig.rightShoulder.rotation.set(armX, 0.1, -0.15);
+    rig.leftShoulder.rotation.set(-0.5, 0, 0.25);
+    rig.hip.position.y = 3.0 + (u > 0.35 && u < 0.65 ? 0.32 : 0);
+    rig.hip.rotation.x = u > 0.4 ? 0.14 : -0.10;
   } else {
     // Lively idle moving hold (breathing + weight shift + subtle arm & head life)
     rig.hip.position.y = 3.0 + breathe * 0.055;

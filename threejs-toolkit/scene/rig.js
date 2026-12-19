@@ -297,6 +297,34 @@ export function createR6Character(spec, faceBank) {
   const root = new THREE.Group();
   root.name = `char_${id}`;
 
+  // Grounded radial contact-shadow disc at feet (y = 0.015) so characters never look floaty in dusk/night/interiors
+  if (!createR6Character._contactTex) {
+    const sc = document.createElement('canvas');
+    sc.width = 128; sc.height = 128;
+    const sctx = sc.getContext('2d');
+    const grad = sctx.createRadialGradient(64, 64, 8, 64, 64, 60);
+    grad.addColorStop(0, 'rgba(0, 0, 0, 0.44)');
+    grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.22)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
+    sctx.fillStyle = grad;
+    sctx.fillRect(0, 0, 128, 128);
+    createR6Character._contactTex = new THREE.CanvasTexture(sc);
+  }
+  const contactShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.1, 2.3),
+    new THREE.MeshBasicMaterial({
+      map: createR6Character._contactTex,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    }),
+  );
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.set(0, 0.018, 0);
+  contactShadow.name = 'contact_shadow';
+  root.add(contactShadow);
+
   // Hip pivot at y = 3.0 (feet touch y = 0)
   const hip = new THREE.Group();
   hip.position.set(0, 3.0, 0);

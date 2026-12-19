@@ -157,6 +157,20 @@ export function updateCamera(camera, t, plan, ctx) {
     pos.y += Math.cos(t * 59.7) * amp;
   }
 
+  // Optional comic/dramatic crash zoom (snappy 3-5 frame FOV punch-in)
+  if (active.crashZoom && t >= active.crashZoom.at) {
+    const dur = active.crashZoom.dur || 0.16;
+    const u = Math.min(1, (t - active.crashZoom.at) / Math.max(0.01, dur));
+    const ease = u * u * (3 - 2 * u);
+    const hold = active.crashZoom.hold ?? 0.6;
+    let factor = ease;
+    if (t > active.crashZoom.at + dur + hold) {
+      const backU = Math.min(1, (t - (active.crashZoom.at + dur + hold)) / Math.max(0.01, dur * 1.5));
+      factor = 1 - backU * backU * (3 - 2 * backU);
+    }
+    fov = Math.max(18, fov + (active.crashZoom.fovDelta ?? -12) * factor);
+  }
+
   camera.fov = fov;
   camera.updateProjectionMatrix();
   camera.position.copy(pos);
