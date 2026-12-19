@@ -5,10 +5,12 @@ One-page command & layout sheet (read this instead of the source code on every n
 ## Commands
 | Command | Purpose |
 |---|---|
-| `node tools/voice.mjs <script.txt> [outDir] [--voice en-US-AndrewNeural] [--rate +4%] [--pitch +5Hz] [--sentence-pause 0.28] [--scene-pause 0.55]` | Generate `voice.wav` at natural speed (2.9–3.6 words/s) with a slightly high-pitched cartoony lift (`+5Hz`, not babyish) and crisp pauses between sentences (`0.28s`) and scenes (`0.55s`), plus `words.json` and `captions.json` |
+| `node tools/voice.mjs <script.txt> [outDir] [--preset tiktok] [--voice en-US-BrianNeural] [--rate +12%] [--pitch +16Hz] [--formant-lift 1.12]` | Generate `voice.wav` (Edge TTS + optional `--preset tiktok` fast two-gear pacing & broadcast EQ/compression), plus `words.json` and `captions.json` |
+| `node tools/voice-omnivoice.mjs <script.txt> [outDir] [--ref-audio ref.wav] [--ref-text "..."] [--speed 1.12] [--gpu T4]` | Generate consistent, punchy **OmniVoice (`float16`, 32 steps)** narration + `faster-whisper` word timestamps on a Colab GPU (auto-stops GPU on exit) |
 | `node tools/resolve-plan.mjs <plan.json> [words.json]` | Resolve word anchors (`word#1+0.2`) to seconds and run plan rule checks |
 | `node tools/stills.mjs <plan.json> [out.png]` | Render a compact stills contact sheet + print composition & overlap/clipping report (no full render) |
-| `node tools/render.mjs <plan.json> [out.mp4] [--voice voice.wav] [--music bgm.mp3] [--workers 2] [--resume]` | Render native 1080×1920 @ 30 fps frames (parallel workers optional; fresh render clears stale frames unless `--resume`), mix voice (-15 LUFS) + sidechain-ducked music/SFX, and encode master + phone copy |
+| `node tools/render.mjs <plan.json> [out.mp4] [--voice voice.wav] [--music bgm.mp3] [--music-stop 41.6] [--workers 2] [--resume]` | Render native 1080×1920 @ 30 fps frames locally, mix voice (-15 LUFS) + sidechain-ducked music (with optional hard `--music-stop` silence drop) & SFX, and encode master + phone copy |
+| `node tools/render-colab.mjs <plan.resolved.json> [out.mp4] [--voice voice.wav] [--music bgm.mp3] [--music-stop 41.6] [--workers 4] [--gpu T4]` | Offload full 1080×1920 @ 30 fps rendering to a Colab GPU via `google-colab-cli`, download master + phone MP4, and auto-stop GPU on exit |
 | `node tools/report.mjs <video.mp4> [plan.resolved.json]` | Post-render QA report (brightness, saturation, flicker, loudness, composition) + 0.25 s hook strip |
 | `node tools/fetch-freestylized.mjs [matName ...]` | Download/update 1K PBR sets from `freestylized.com` into `assets/materials/` |
 | `node tools/fetch-skyboxes.mjs` | Download 2K cubemap skyboxes from `freestylized.com` into `assets/skyboxes/` |
