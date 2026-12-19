@@ -6,8 +6,10 @@ const SIZE_SPECS = {
   mcu: { fov: 35, dist: 6.7, height: 3.9 },
   medium: { fov: 40, dist: 8.7, height: 3.6 },
   full: { fov: 45, dist: 12.1, height: 3.2 },
+  low_hero: { fov: 50, dist: 9.2, height: 1.55 },
   player: { fov: 62, dist: 12.5, height: 8.5 },
   wide: { fov: 52, dist: 21.0, height: 10.0 },
+  aerial: { fov: 58, dist: 34.0, height: 22.0 },
   drone: { fov: 60, dist: 42.0, height: 28.0 },
 };
 

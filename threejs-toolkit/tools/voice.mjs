@@ -19,11 +19,15 @@ const getFlag = (name, fallback) => {
 };
 
 const outDir = args[1] && !args[1].startsWith('--') ? args[1] : path.dirname(scriptPath);
-const voiceName = getFlag('--voice', 'en-US-AndrewNeural');
-const rate = getFlag('--rate', '+4%');
-const pitch = getFlag('--pitch', '+5Hz');
-const sentencePause = Math.max(0, Number(getFlag('--sentence-pause', '0.28')) || 0.28);
-const scenePause = Math.max(0, Number(getFlag('--scene-pause', '0.55')) || 0.55);
+const preset = getFlag('--preset', 'default');
+const isTiktok = preset === 'tiktok';
+const voiceName = getFlag('--voice', 'en-US-BrianNeural');
+const rate = getFlag('--rate', isTiktok ? '+12%' : '+4%');
+const pitch = getFlag('--pitch', isTiktok ? '+16Hz' : '+5Hz');
+const sentencePause = Math.max(0, Number(getFlag('--sentence-pause', isTiktok ? '0.16' : '0.28')) || (isTiktok ? 0.16 : 0.28));
+const scenePause = Math.max(0, Number(getFlag('--scene-pause', isTiktok ? '0.45' : '0.55')) || (isTiktok ? 0.45 : 0.55));
+const formantLift = Number(getFlag('--formant-lift', isTiktok ? '1.12' : '1.0')) || 1.0;
+const broadcastEq = isTiktok || args.includes('--broadcast') || formantLift !== 1.0;
 
 const rawScript = fs.readFileSync(scriptPath, 'utf8').trim();
 if (!rawScript) {
@@ -271,10 +275,37 @@ const tailPadBuf = Buffer.alloc(secToBytes(0.25));
 pcmChunks.push(tailPadBuf);
 cursorSec += tailPadBuf.length / BYTES_PER_SEC;
 
-// Write stitched 48kHz WAV
+// Write stitched 48kHz WAV (+ optional broadcast vocal EQ/compression for punchy close-mic TikTok clarity)
 const pcmTotalBytes = pcmChunks.reduce((sum, b) => sum + b.length, 0);
 const wavPath = path.join(outDir, 'voice.wav');
-fs.writeFileSync(wavPath, Buffer.concat([makeWavHeader(pcmTotalBytes), ...pcmChunks]));
+if (broadcastEq) {
+  const rawWavPath = path.join(tmpDir, 'voice_raw.wav');
+  fs.writeFileSync(rawWavPath, Buffer.concat([makeWavHeader(pcmTotalBytes), ...pcmChunks]));
+  const chain = [];
+  if (Math.abs(formantLift - 1.0) > 0.005) {
+    const newRate = Math.round(SAMPLE_RATE * formantLift);
+    const invTempo = (1 / formantLift).toFixed(5);
+    chain.push(`asetrate=${newRate}`, `aresample=${SAMPLE_RATE}`, `atempo=${invTempo}`);
+  }
+  chain.push(
+    'highpass=f=90',
+    'equalizer=f=240:t=q:w=1.0:g=1.4',
+    'equalizer=f=3400:t=q:w=1.2:g=3.2',
+    'acompressor=threshold=-18dB:ratio=3:attack=5:release=60:makeup=2',
+    'loudnorm=I=-15:TP=-1.5:LRA=5'
+  );
+  execFileSync(
+    ffmpegPath,
+    [
+      '-y', '-i', rawWavPath,
+      '-af', chain.join(','),
+      '-ar', String(SAMPLE_RATE), '-ac', '1', '-c:a', 'pcm_s16le', wavPath,
+    ],
+    { stdio: 'ignore' }
+  );
+} else {
+  fs.writeFileSync(wavPath, Buffer.concat([makeWavHeader(pcmTotalBytes), ...pcmChunks]));
+}
 
 const wordsPath = path.join(outDir, 'words.json');
 fs.writeFileSync(wordsPath, JSON.stringify(words, null, 2));

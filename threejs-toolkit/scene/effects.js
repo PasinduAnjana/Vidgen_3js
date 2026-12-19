@@ -126,7 +126,44 @@ export function drawOverlay(overlayCanvas, t, plan, camera, cast) {
     }
   }
 
-  // 3. Lower-third viral captions (TikTok/Shorts safe box, pop-in bounce, active word highlight, auto-fit)
+  // 3. Captions: optional punchy 1-word centered TikTok style (plan.captionStyle === 'single') OR lower-third multi-word chunks
+  if (plan.captionStyle === 'single' && Array.isArray(plan.words) && plan.words.length > 0) {
+    const wObj = plan.words.find((w) => t >= w.s - 0.02 && t <= w.e + 0.08);
+    if (wObj && wObj.w) {
+      const cleanText = wObj.w.replace(/^["'“”]+|["'“”.,;:]+$/g, '');
+      if (cleanText) {
+        const dt = Math.max(0, t - wObj.s);
+        const pop = dt < 0.05 ? 0.80 + (dt / 0.05) * 0.28 : (dt < 0.10 ? 1.08 - ((dt - 0.05) / 0.05) * 0.08 : 1.0);
+        const isShout = cleanText.length >= 2 && (cleanText === cleanText.toUpperCase() || cleanText.endsWith('!'));
+        ctx.save();
+        ctx.translate(W * 0.5, H * 0.65);
+        ctx.scale(pop, pop);
+        let fontSize = isShout ? 104 : 92;
+        ctx.font = `900 ${fontSize}px "CaptionDisplay", "Segoe UI", Arial, sans-serif`;
+        const measured = ctx.measureText(cleanText).width;
+        if (measured > W * 0.80) {
+          fontSize = Math.max(54, Math.floor(fontSize * ((W * 0.80) / measured)));
+          ctx.font = `900 ${fontSize}px "CaptionDisplay", "Segoe UI", Arial, sans-serif`;
+        }
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.shadowColor = 'rgba(0,0,0,0.65)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 8;
+        ctx.lineWidth = Math.max(14, Math.round(fontSize * 0.22));
+        ctx.strokeStyle = '#0d0e14';
+        ctx.strokeText(cleanText, 0, 0);
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.fillStyle = isShout ? '#ffd43b' : '#ffffff';
+        ctx.fillText(cleanText, 0, 0);
+        ctx.restore();
+      }
+    }
+    return;
+  }
+
   const cap = (plan.captions || []).find((c) => t >= c.from && t < c.to);
   if (cap) {
     const words = cap.text.split(/\s+/).filter(Boolean);
