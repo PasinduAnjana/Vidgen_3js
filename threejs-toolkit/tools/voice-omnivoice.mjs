@@ -51,6 +51,13 @@ function findColabBin() {
 }
 
 const colabBin = findColabBin();
+if (process.env.COLAB_TOKEN_JSON) {
+  const tokPath = path.join(os.homedir(), '.config', 'colab-cli', 'token.json');
+  if (!fs.existsSync(tokPath)) {
+    fs.mkdirSync(path.dirname(tokPath), { recursive: true });
+    fs.writeFileSync(tokPath, process.env.COLAB_TOKEN_JSON, { mode: 0o600 });
+  }
+}
 const rawScript = fs.readFileSync(scriptPath, 'utf8').trim();
 if (!rawScript) {
   console.error('script.txt is empty.');
