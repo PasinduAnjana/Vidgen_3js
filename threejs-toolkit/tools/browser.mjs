@@ -142,7 +142,7 @@ export async function launchSceneBrowser(plan, opts = {}) {
   page.on('pageerror', (err) => console.error('[Scene Error]', err));
   await page.setViewport({ width: 1080, height: 1920, deviceScaleFactor: 1 });
   await page.goto(`http://127.0.0.1:${port}/scene/index.html`, { waitUntil: 'networkidle0' });
-  await page.waitForFunction(() => window.__READY__ === true, { timeout: 20000 });
+  await page.waitForFunction(() => window.__READY__ === true, { timeout: 60000 });
   await page.evaluate((p, ext) => window.loadPlan(p, ext), hydratedPlan, extensions);
 
   return {

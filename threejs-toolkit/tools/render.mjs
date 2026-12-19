@@ -107,7 +107,7 @@ function resolveEncoder() {
       try {
         execFileSync(bin, [
           '-hide_banner', '-loglevel', 'error',
-          '-f', 'lavfi', '-i', 'color=c=black:s=64x64:d=0.04',
+          '-f', 'lavfi', '-i', 'color=c=black:s=256x256:d=0.04',
           '-c:v', 'h264_nvenc', '-f', 'null', '-',
         ], { stdio: 'ignore' });
         return { bin, nvenc: true };

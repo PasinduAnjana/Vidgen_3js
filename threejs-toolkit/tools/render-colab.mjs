@@ -115,6 +115,8 @@ for egl_lib in ("/usr/lib64-nvidia/libEGL_nvidia.so.0", "/usr/lib/x86_64-linux-g
         os.makedirs("/usr/share/glvnd/egl_vendor.d", exist_ok=True)
         with open("/usr/share/glvnd/egl_vendor.d/10_nvidia.json", "w") as f:
             json.dump({"file_format_version": "1.0.0", "ICD": {"library_path": egl_lib}}, f)
+        os.environ["__EGL_VENDOR_LIBRARY_FILENAMES"] = "/usr/share/glvnd/egl_vendor.d/10_nvidia.json"
+        os.environ["CHROME_ANGLE_BACKEND"] = "gl-egl"
         os.environ["LD_LIBRARY_PATH"] = "/usr/lib64-nvidia:" + os.environ.get("LD_LIBRARY_PATH", "")
         print(f"Registered NVIDIA EGL ICD -> {egl_lib}", flush=True)
         break
