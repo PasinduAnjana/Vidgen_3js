@@ -99,7 +99,7 @@ if (noPhone) {
   renderCliArgs.push('--no-phone');
 }
 
-const pyJob = `import os, subprocess, sys
+const pyJob = `import json, os, subprocess, sys
 
 def run(cmd, cwd=None):
     print("+", cmd if isinstance(cmd, str) else " ".join(cmd), flush=True)
@@ -109,15 +109,25 @@ os.makedirs("/content/toolkit", exist_ok=True)
 os.makedirs("/content/project", exist_ok=True)
 os.makedirs("/content/out", exist_ok=True)
 
+# Register Colab NVIDIA EGL ICD so headless Chrome uses the T4 GPU instead of CPU llvmpipe
+for egl_lib in ("/usr/lib64-nvidia/libEGL_nvidia.so.0", "/usr/lib/x86_64-linux-gnu/libEGL_nvidia.so.0"):
+    if os.path.exists(egl_lib):
+        os.makedirs("/usr/share/glvnd/egl_vendor.d", exist_ok=True)
+        with open("/usr/share/glvnd/egl_vendor.d/10_nvidia.json", "w") as f:
+            json.dump({"file_format_version": "1.0.0", "ICD": {"library_path": egl_lib}}, f)
+        os.environ["LD_LIBRARY_PATH"] = "/usr/lib64-nvidia:" + os.environ.get("LD_LIBRARY_PATH", "")
+        print(f"Registered NVIDIA EGL ICD -> {egl_lib}", flush=True)
+        break
+
 run(["tar", "-xzf", "/content/toolkit.tar.gz", "-C", "/content/toolkit"])
 run(["tar", "-xzf", "/content/project.tar.gz", "-C", "/content/project"])
 
 # Ensure Node.js 22 + Chromium/Chrome are available on Colab
 run("which node >/dev/null 2>&1 && node -v || (curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt-get install -y -qq nodejs)")
-run("which google-chrome >/dev/null 2>&1 || which chromium >/dev/null 2>&1 || (apt-get update -qq && apt-get install -y -qq chromium-browser || (wget -q -O /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && apt-get install -y -qq /tmp/chrome.deb))")
+run("which google-chrome >/dev/null 2>&1 || which chromium >/dev/null 2>&1 || (wget -q -O /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && apt-get update -qq && apt-get install -y -qq /tmp/chrome.deb)")
 
 run(["npm", "ci", "--no-audit", "--no-fund"], cwd="/content/toolkit")
-run("test -x node_modules/ffmpeg-static/ffmpeg || node node_modules/ffmpeg-static/install.js", cwd="/content/toolkit")
+run("which ffmpeg >/dev/null 2>&1 || test -x node_modules/ffmpeg-static/ffmpeg || node node_modules/ffmpeg-static/install.js", cwd="/content/toolkit")
 
 render_cmd = ["node"] + ${JSON.stringify(renderCliArgs)}
 run(render_cmd, cwd="/content/toolkit")
@@ -142,7 +152,7 @@ try {
     runColab(['upload', '-s', sessionName, path.resolve(musicPath), '/content/extra_music']);
   }
 
-  runColab(['exec', '-s', sessionName, '-f', pyJobPath]);
+  runColab(['exec', '-s', sessionName, '--timeout', '1800', '-f', pyJobPath]);
 
   runColab(['download', '-s', sessionName, '/content/out/master.mp4', outVideo]);
   console.log(`Downloaded master MP4 -> ${outVideo}`);

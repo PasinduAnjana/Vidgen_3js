@@ -267,7 +267,7 @@ try {
   if (jobConfig.hasRef) {
     runColab(['upload', '-s', sessionName, path.resolve(refAudio), '/content/ref_audio.wav']);
   }
-  runColab(['exec', '-s', sessionName, '-f', pyJobPath]);
+  runColab(['exec', '-s', sessionName, '--timeout', '600', '-f', pyJobPath]);
 
   const rawLocalWav = path.join(tmpDir, 'voice_raw.wav');
   const wordsPath = path.join(outDir, 'words.json');

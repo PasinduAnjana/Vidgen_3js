@@ -17,11 +17,15 @@ const voicePath = getFlag('--voice');
 const musicPath = getFlag('--music');
 const musicDb = Number(getFlag('--music-db') ?? -10); // skill default: 8-12 dB under voice
 const workers = Math.max(1, Math.min(6, Number(getFlag('--workers') ?? 1) || 1));
+const frameFormat = (getFlag('--format') || 'jpeg').toLowerCase() === 'png' ? 'png' : 'jpeg';
+const frameExt = frameFormat === 'png' ? 'png' : 'jpg';
+const jpegQuality = Math.max(70, Math.min(100, Number(getFlag('--quality') ?? 95) || 95));
 const resume = args.includes('--resume');
 const makePhoneCopy = !args.includes('--no-phone');
+const allowCpu = args.includes('--allow-cpu');
 
 if (!planPath) {
-  console.error('Usage: node tools/render.mjs <plan.json> [out.mp4] [--voice voice.wav] [--music bgm.mp3] [--music-db -10] [--workers 2] [--resume] [--no-phone]');
+  console.error('Usage: node tools/render.mjs <plan.json> [out.mp4] [--voice voice.wav] [--music bgm.mp3] [--music-db -10] [--workers 2] [--format jpeg|png] [--quality 95] [--resume] [--no-phone] [--allow-cpu]');
   process.exit(1);
 }
 
@@ -31,6 +35,17 @@ const fps = plan.fps || 30;
 const duration = plan.duration || Math.max(...(plan.shots || []).map((s) => s.to || 0), 3);
 const totalFrames = Math.ceil(duration * fps);
 const framesDir = path.join(path.dirname(outVideo), `frames_${path.basename(outVideo, path.extname(outVideo))}`);
+
+// Guard against accidentally rendering full videos locally on a CPU-only VM
+const hasLocalGpu = fs.existsSync('/dev/nvidia0') || process.platform === 'darwin' || process.platform === 'win32';
+if (!hasLocalGpu && !allowCpu && totalFrames > 150) {
+  console.error(
+    `Refusing to render ${totalFrames} frames (${duration.toFixed(1)}s) on a CPU-only Linux VM.\n` +
+    `Use Colab T4 GPU instead: node tools/render-colab.mjs ${planPath} ${outVideo} ...\n` +
+    `(Pass --allow-cpu only if you intentionally want a slow CPU render.)`
+  );
+  process.exit(1);
+}
 
 if (!resume && fs.existsSync(framesDir)) {
   fs.rmSync(framesDir, { recursive: true, force: true });
@@ -43,16 +58,30 @@ let completed = 0;
 async function runWorker(workerIdx) {
   const { page, close } = await launchSceneBrowser(plan, { projectDir });
   try {
+    if (workerIdx === 0) {
+      const gpuInfo = await page.evaluate(() => {
+        const c = document.querySelector('canvas');
+        const gl = c && (c.getContext('webgl2') || c.getContext('webgl'));
+        if (!gl) return 'unknown';
+        const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+        return dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      });
+      console.log(`WebGL Renderer: ${gpuInfo} | Capture: ${frameFormat.toUpperCase()}${frameFormat === 'jpeg' ? ` q=${jpegQuality}` : ''} | Workers: ${workers}`);
+    }
     await page.evaluate(() => window.renderFrame(0));
     for (let i = workerIdx; i < totalFrames; i += workers) {
-      const frameFile = path.join(framesDir, `frame_${String(i).padStart(5, '0')}.png`);
+      const frameFile = path.join(framesDir, `frame_${String(i).padStart(5, '0')}.${frameExt}`);
       if (resume && fs.existsSync(frameFile)) {
         completed++;
         continue;
       }
       const t = i / fps;
       await page.evaluate((time) => window.renderFrame(time), t);
-      await page.screenshot({ path: frameFile, type: 'png' });
+      await page.screenshot(
+        frameFormat === 'png'
+          ? { path: frameFile, type: 'png' }
+          : { path: frameFile, type: 'jpeg', quality: jpegQuality }
+      );
       completed++;
       if (completed % 30 === 0 || completed === totalFrames) {
         const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
@@ -66,8 +95,41 @@ async function runWorker(workerIdx) {
 
 await Promise.all(Array.from({ length: workers }, (_, w) => runWorker(w)));
 
-// Assemble MP4 with ffmpeg-static (+ optional voice, music, and timed SFX from plan.sfx)
-const ffArgs = ['-y', '-framerate', String(fps), '-i', path.join(framesDir, 'frame_%05d.png')];
+// Pick best ffmpeg binary and probe h264_nvenc hardware encoding (huge speedup on Colab T4)
+function resolveEncoder() {
+  const candidates = [];
+  if (fs.existsSync('/usr/bin/ffmpeg')) candidates.push('/usr/bin/ffmpeg');
+  if (ffmpegPath && fs.existsSync(ffmpegPath) && !candidates.includes(ffmpegPath)) candidates.push(ffmpegPath);
+  if (candidates.length === 0) candidates.push('ffmpeg');
+
+  if (process.env.USE_NVENC !== '0') {
+    for (const bin of candidates) {
+      try {
+        execFileSync(bin, [
+          '-hide_banner', '-loglevel', 'error',
+          '-f', 'lavfi', '-i', 'color=c=black:s=64x64:d=0.04',
+          '-c:v', 'h264_nvenc', '-f', 'null', '-',
+        ], { stdio: 'ignore' });
+        return { bin, nvenc: true };
+      } catch {
+        // NVENC not supported on this binary/host
+      }
+    }
+  }
+  return { bin: candidates[0], nvenc: false };
+}
+
+const enc = resolveEncoder();
+const masterVideoArgs = enc.nvenc
+  ? ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', '17', '-b:v', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart']
+  : ['-c:v', 'libx264', '-preset', 'fast', '-crf', '16', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'];
+const phoneVideoArgs = enc.nvenc
+  ? ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', '25', '-b:v', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart']
+  : ['-c:v', 'libx264', '-preset', 'fast', '-crf', '24', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'];
+console.log(`Encoding with ${enc.nvenc ? 'h264_nvenc (GPU)' : 'libx264 (CPU)'} via ${enc.bin}...`);
+
+// Assemble MP4 with ffmpeg (+ optional voice, music, and timed SFX from plan.sfx)
+const ffArgs = ['-y', '-framerate', String(fps), '-i', path.join(framesDir, `frame_%05d.${frameExt}`)];
 const hasVoice = voicePath && fs.existsSync(voicePath);
 const hasMusic = musicPath && fs.existsSync(musicPath);
 const resolveSfxPath = (file) => {
@@ -136,7 +198,7 @@ if (hasVoice || hasMusic || sfxIndices.length > 0) {
       '-filter_complex', filters.join(';'),
       '-map', '0:v', '-map', '[aout]',
       '-t', duration.toFixed(3),
-      '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p',
+      ...masterVideoArgs,
       '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', outVideo,
     );
   } else {
@@ -145,24 +207,26 @@ if (hasVoice || hasMusic || sfxIndices.length > 0) {
       '-filter_complex', filters.join(';'),
       '-map', '0:v', '-map', '[aout]',
       '-t', duration.toFixed(3),
-      '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p',
+      ...masterVideoArgs,
       '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', outVideo,
     );
   }
 } else {
-  ffArgs.push('-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', outVideo);
+  ffArgs.push(...masterVideoArgs, outVideo);
 }
 
-execFileSync(ffmpegPath, ffArgs, { stdio: 'inherit' });
-console.log(`Encoded master video -> ${outVideo}`);
+const tEnc = Date.now();
+execFileSync(enc.bin, ffArgs, { stdio: 'inherit' });
+console.log(`Encoded master video -> ${outVideo} (${((Date.now() - tEnc) / 1000).toFixed(1)}s)`);
 
 if (makePhoneCopy) {
+  const tPhone = Date.now();
   const phoneOut = path.join(path.dirname(outVideo), `${path.basename(outVideo, path.extname(outVideo))}_phone.mp4`);
-  execFileSync(ffmpegPath, [
+  execFileSync(enc.bin, [
     '-y', '-i', outVideo,
-    '-c:v', 'libx264', '-crf', '24', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+    ...phoneVideoArgs,
     '-c:a', 'copy', phoneOut,
   ], { stdio: 'ignore' });
   const mb = (fs.statSync(phoneOut).size / 1048576).toFixed(2);
-  console.log(`Encoded phone copy   -> ${phoneOut} (${mb} MB)`);
+  console.log(`Encoded phone copy   -> ${phoneOut} (${mb} MB, ${((Date.now() - tPhone) / 1000).toFixed(1)}s)`);
 }

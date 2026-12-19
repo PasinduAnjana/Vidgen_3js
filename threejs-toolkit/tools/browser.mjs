@@ -120,9 +120,14 @@ export async function launchSceneBrowser(plan, opts = {}) {
   }
   const executablePath = findChromeExecutable();
   const useSoftware = process.env.SWIFTSHADER === '1';
+  const angleBackend = process.env.CHROME_ANGLE_BACKEND || '';
   const args = [
     '--use-gl=angle',
-    ...(useSoftware ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []),
+    ...(useSoftware
+      ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+      : angleBackend
+        ? [`--use-angle=${angleBackend}`]
+        : []),
     '--enable-webgl',
     '--ignore-gpu-blocklist',
     '--no-sandbox',
