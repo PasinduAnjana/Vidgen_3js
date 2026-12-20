@@ -89,11 +89,36 @@ if (loud) {
   console.log(`  Loudness:                      ${loud.input_i} LUFS | True Peak: ${loud.input_tp} dBTP (target ~ -15 LUFS)`);
 }
 
-// 4. Optional composition report every 0.5s from plan.resolved.json
+// 4. Optional composition report + end-of-audio cutoff check from plan.resolved.json
 if (planPath && fs.existsSync(planPath)) {
   const plan = JSON.parse(fs.readFileSync(planPath, 'utf8'));
   const projectDir = path.dirname(path.resolve(planPath));
   const dur = plan.duration || 5;
+
+  // Check for accidentally truncated ending audio against words.json
+  const wordsFile = path.join(projectDir, 'words.json');
+  if (fs.existsSync(wordsFile)) {
+    const words = JSON.parse(fs.readFileSync(wordsFile, 'utf8'));
+    const lastWord = Array.isArray(words) && words.length ? words[words.length - 1] : null;
+    if (lastWord && typeof lastWord.e === 'number') {
+      let silOut = '';
+      try {
+        execFileSync(ffmpegPath, ['-i', videoPath, '-vn', '-af', 'silencedetect=noise=-40dB:d=0.5', '-f', 'null', '-'], {
+          stdio: ['ignore', 'ignore', 'pipe'],
+        });
+      } catch (err) {
+        silOut = err.stderr?.toString() || '';
+      }
+      const starts = [...silOut.matchAll(/silence_start:\s*([0-9.]+)/g)].map((m) => Number(m[1]));
+      const tailStart = starts.length ? starts[starts.length - 1] : null;
+      if (tailStart !== null && tailStart < lastWord.e - 0.15) {
+        console.warn(`  ⚠ AUDIO CUTOFF WARNING: Silence starts at ${tailStart.toFixed(2)}s before last word "${lastWord.w}" ends at ${lastWord.e.toFixed(2)}s!`);
+      } else {
+        console.log(`  Audio tail check:              OK (last word "${lastWord.w}" ends at ${lastWord.e.toFixed(2)}s)`);
+      }
+    }
+  }
+
   const { page, close } = await launchSceneBrowser(plan, { projectDir });
   try {
     let multiPerson = 0, closeUps = 0, total = 0;

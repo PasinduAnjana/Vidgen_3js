@@ -21,11 +21,11 @@ const frameFormat = (getFlag('--format') || 'jpeg').toLowerCase() === 'png' ? 'p
 const frameExt = frameFormat === 'png' ? 'png' : 'jpg';
 const jpegQuality = Math.max(70, Math.min(100, Number(getFlag('--quality') ?? 95) || 95));
 const resume = args.includes('--resume');
-const makePhoneCopy = !args.includes('--no-phone');
+const keepMaster = args.includes('--keep-master');
 const allowCpu = args.includes('--allow-cpu');
 
 if (!planPath) {
-  console.error('Usage: node tools/render.mjs <plan.json> [out.mp4] [--voice voice.wav] [--music bgm.mp3] [--music-db -10] [--workers 2] [--format jpeg|png] [--quality 95] [--resume] [--no-phone] [--allow-cpu]');
+  console.error('Usage: node tools/render.mjs <plan.json> [out.mp4] [--voice voice.wav] [--music bgm.mp3] [--music-db -10] [--workers 2] [--format jpeg|png] [--quality 95] [--resume] [--keep-master] [--allow-cpu]');
   process.exit(1);
 }
 
@@ -120,13 +120,14 @@ function resolveEncoder() {
 }
 
 const enc = resolveEncoder();
-const masterVideoArgs = enc.nvenc
-  ? ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', '17', '-b:v', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart']
-  : ['-c:v', 'libx264', '-preset', 'fast', '-crf', '16', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'];
-const phoneVideoArgs = enc.nvenc
+const compressedVideoArgs = enc.nvenc
   ? ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', '25', '-b:v', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart']
   : ['-c:v', 'libx264', '-preset', 'fast', '-crf', '24', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'];
-console.log(`Encoding with ${enc.nvenc ? 'h264_nvenc (GPU)' : 'libx264 (CPU)'} via ${enc.bin}...`);
+const archiveVideoArgs = enc.nvenc
+  ? ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', '17', '-b:v', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart']
+  : ['-c:v', 'libx264', '-preset', 'fast', '-crf', '16', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'];
+const masterVideoArgs = keepMaster ? archiveVideoArgs : compressedVideoArgs;
+console.log(`Encoding ${keepMaster ? 'archive master + compressed copy' : 'compressed single MP4'} with ${enc.nvenc ? 'h264_nvenc (GPU)' : 'libx264 (CPU)'} via ${enc.bin}...`);
 
 // Assemble MP4 with ffmpeg (+ optional voice, music, and timed SFX from plan.sfx)
 const ffArgs = ['-y', '-framerate', String(fps), '-i', path.join(framesDir, `frame_%05d.${frameExt}`)];
@@ -165,23 +166,23 @@ if (hasVoice || hasMusic || sfxIndices.length > 0) {
     : `afade=t=out:st=${Math.max(0, duration - 1.0).toFixed(2)}:d=1.0`;
 
   if (hasVoice && hasMusic) {
-    // Normalize voice and split so BGM smoothly ducks under narration + hard-cuts or fades out
-    filters.push(`[${voiceIdx}:a]loudnorm=I=-15:TP=-1.5:LRA=11,asplit=2[vnorm][vside]`);
+    // voice.wav is already mastered to -15 LUFS; avoid loudnorm inside asplit (its ~3s buffer truncates the ending)
+    filters.push(`[${voiceIdx}:a]aresample=48000,apad=pad_dur=1.0,asplit=2[vnorm][vside]`);
     mixInputs.push('[vnorm]');
     const gain = Math.pow(10, musicDb / 20).toFixed(4);
     filters.push(
-      `[${musicIdx}:a]volume=${gain},${bgmEndFilter}[bgmraw]`,
+      `[${musicIdx}:a]aresample=48000,volume=${gain},${bgmEndFilter}[bgmraw]`,
       `[bgmraw][vside]sidechaincompress=threshold=0.04:ratio=4:attack=35:release=320[bgm]`
     );
     mixInputs.push('[bgm]');
   } else {
     if (hasVoice) {
-      filters.push(`[${voiceIdx}:a]loudnorm=I=-15:TP=-1.5:LRA=11[vnorm]`);
+      filters.push(`[${voiceIdx}:a]aresample=48000,apad=pad_dur=1.0[vnorm]`);
       mixInputs.push('[vnorm]');
     }
     if (hasMusic) {
       const gain = Math.pow(10, musicDb / 20).toFixed(4);
-      filters.push(`[${musicIdx}:a]volume=${gain},${bgmEndFilter}[bgm]`);
+      filters.push(`[${musicIdx}:a]aresample=48000,volume=${gain},${bgmEndFilter}[bgm]`);
       mixInputs.push('[bgm]');
     }
   }
@@ -217,14 +218,14 @@ if (hasVoice || hasMusic || sfxIndices.length > 0) {
 
 const tEnc = Date.now();
 execFileSync(enc.bin, ffArgs, { stdio: 'inherit' });
-console.log(`Encoded master video -> ${outVideo} (${((Date.now() - tEnc) / 1000).toFixed(1)}s)`);
+console.log(`Encoded video -> ${outVideo} (${((Date.now() - tEnc) / 1000).toFixed(1)}s)`);
 
-if (makePhoneCopy) {
+if (keepMaster) {
   const tPhone = Date.now();
   const phoneOut = path.join(path.dirname(outVideo), `${path.basename(outVideo, path.extname(outVideo))}_phone.mp4`);
   execFileSync(enc.bin, [
     '-y', '-i', outVideo,
-    ...phoneVideoArgs,
+    ...compressedVideoArgs,
     '-c:a', 'copy', phoneOut,
   ], { stdio: 'ignore' });
   const mb = (fs.statSync(phoneOut).size / 1048576).toFixed(2);

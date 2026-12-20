@@ -31,9 +31,9 @@ const voicePath = getFlag('--voice');
 const musicPath = getFlag('--music');
 const musicDb = getFlag('--music-db', '-10');
 const musicStop = getFlag('--music-stop');
-const workers = getFlag('--workers', '4');
+const workers = getFlag('--workers', '3');
 const gpu = getFlag('--gpu', 'T4');
-const noPhone = args.includes('--no-phone');
+const keepMaster = args.includes('--keep-master');
 
 function findColabBin() {
   const candidates = [
@@ -80,7 +80,7 @@ execFileSync('tar', [
 const renderCliArgs = [
   'tools/render.mjs',
   `/content/project/${planBase}`,
-  '/content/out/master.mp4',
+  '/content/out/video.mp4',
   '--workers', String(workers),
 ];
 if (voicePath) {
@@ -95,8 +95,8 @@ if (musicPath) {
 if (musicStop !== null) {
   renderCliArgs.push('--music-stop', String(musicStop));
 }
-if (noPhone) {
-  renderCliArgs.push('--no-phone');
+if (keepMaster) {
+  renderCliArgs.push('--keep-master');
 }
 
 const pyJob = `import json, os, subprocess, sys
@@ -156,12 +156,12 @@ try {
 
   runColab(['exec', '-s', sessionName, '--timeout', '1800', '-f', pyJobPath]);
 
-  runColab(['download', '-s', sessionName, '/content/out/master.mp4', outVideo]);
-  console.log(`Downloaded master MP4 -> ${outVideo}`);
-  if (!noPhone) {
+  runColab(['download', '-s', sessionName, '/content/out/video.mp4', outVideo]);
+  console.log(`Downloaded compressed MP4 -> ${outVideo}`);
+  if (keepMaster) {
     const phoneOut = path.join(path.dirname(outVideo), `${path.basename(outVideo, path.extname(outVideo))}_phone.mp4`);
-    runColab(['download', '-s', sessionName, '/content/out/master_phone.mp4', phoneOut]);
-    console.log(`Downloaded phone MP4  -> ${phoneOut}`);
+    runColab(['download', '-s', sessionName, '/content/out/video_phone.mp4', phoneOut]);
+    console.log(`Downloaded phone MP4      -> ${phoneOut}`);
   }
 } finally {
   console.log(`Stopping Colab GPU session '${sessionName}'...`);

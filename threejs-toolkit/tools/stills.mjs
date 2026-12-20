@@ -82,6 +82,13 @@ try {
   } else {
     console.log('Overlap check: 0 overlaps/clipping issues detected.');
   }
+  const tightFrames = metrics.filter((m) => m.maxHeadSharePct > 28);
+  if (tightFrames.length > 0) {
+    console.warn('Camera distance warnings (maxHeadSharePct > 28% — too close or snapped into head):');
+    for (const tf of tightFrames) {
+      console.warn(`  t=${tf.t}s: maxHeadSharePct=${tf.maxHeadSharePct}% (fov=${tf.fov})`);
+    }
+  }
 } finally {
   await close();
 }
